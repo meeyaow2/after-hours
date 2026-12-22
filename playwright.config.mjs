@@ -3,8 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 const webgl = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 export default defineConfig({
   testDir: 'tests',
-  timeout: 90_000,
-  expect: { timeout: 15_000 },
+  timeout: process.env.CI ? 180_000 : 90_000,      // CI draws the room in software
+  expect: { timeout: process.env.CI ? 30_000 : 15_000 },
   workers: process.env.CI ? 2 : 3,
   fullyParallel: true,
   retries: 0,
