@@ -1,4 +1,4 @@
-import { test, expect, open, record, seated, status, takeOverClock } from './helpers.mjs';
+import { test, expect, open, record, seated, status, takeOverClock, tone } from './helpers.mjs';
 
 test('shelves, records and camera keep the approved composition', async ({ page }) => {
   await open(page);
@@ -13,7 +13,7 @@ test('shelves, records and camera keep the approved composition', async ({ page 
 });
 
 for (const half of [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]]) {
-  test(`records ${half[0] + 1} to ${half[5] + 1} can be clicked and carry their own label`, async ({ page }) => {
+  test(`records ${half[0] + 1} to ${half[5] + 1} can be clicked, and carry the house label`, async ({ page }) => {
     await open(page);
     for (const i of half) {
       const box = await record(page, i).boundingBox();
@@ -22,14 +22,69 @@ for (const half of [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]]) {
       const r = await page.evaluate(i => {
         const { flights, discs, sleeves } = afterHours.room.debug;
         const disc = discs.find(d => d.index === i);
-        return { current: flights.current, visible: flights.visibleDiscs(), match: disc.label.map === sleeves[i].material[4].map };
+        return { current: flights.current, visible: flights.visibleDiscs(), album: disc.label.map === sleeves[i].material[4].map };
       }, i);
-      expect(r).toEqual({ current: i, visible: [i], match: true });
+      expect(r).toEqual({ current: i, visible: [i], album: false });
       await page.keyboard.press('Escape');
       await expect(page.locator('#game')).toHaveAttribute('data-view', 'shelves');
     }
   });
 }
+
+test("the album's own label appears only on the visitor's own copy", async ({ page }) => {
+  await open(page);
+  await record(page, 2).click();
+  await seated(page);
+  const album = () => page.evaluate(() => { const { discs, sleeves } = afterHours.room.debug; return discs.find(d => d.index === 2).label.map === sleeves[2].material[4].map; });
+  expect(await album()).toBe(false);
+  await page.locator('#copyFile').setInputFiles(tone('birds.wav'));
+  await expect(page.locator('#kind')).toHaveText('Your copy');
+  expect(await album()).toBe(true);
+  await page.locator('#removeCopy').click();
+  await expect(page.locator('#kind')).toHaveText('House record');
+  expect(await album()).toBe(false);
+});
+
+test('the shelves work before the 3D room is ready, and music carries on into it', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#game')).toHaveClass(/is-open/);
+  expect(await page.evaluate(() => afterHours.room.kind)).toBe('flat');
+  await record(page, 1).click();
+  await seated(page);
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('playing');
+  await expect(page.locator('#game')).toHaveClass(/scene-settled/, { timeout: 45_000 });
+  expect(await page.evaluate(() => { const { room, loaded } = afterHours; return [room.kind, room.seated(), loaded, room.debug.flights.visibleDiscs(), room.debug.blend]; })).toEqual(['3d', true, 1, [1], 1]);
+  expect(await status(page)).toBe('playing');
+  await expect.poll(() => page.evaluate(() => afterHours.room.debug.turntable.state.spin)).toBeGreaterThan(3);
+});
+
+test('redrawing only the moving parts gives the same picture as drawing the room', async ({ page }) => {
+  await open(page, '?atmosphere=rainy-night');
+  await takeOverClock(page);
+  const worst = await page.evaluate(() => {
+    const { draw, area, renderer, frame } = afterHours.room.debug, canvas = renderer.domElement;
+    const read = () => { const c = document.createElement('canvas'); c.width = canvas.width; c.height = canvas.height; const p = c.getContext('2d'); p.drawImage(canvas, 0, 0); return p.getImageData(0, 0, c.width, c.height).data; };
+    frame(); draw(); const whole = read();
+    draw(Object.values(area).filter(Boolean)); const parts = read();
+    let off = 0; for (let i = 0; i < whole.length; i++) if (Math.abs(whole[i] - parts[i]) > 6) off++;
+    return off / whole.length;
+  });
+  expect(worst).toBeLessThan(0.0005);
+});
+
+test('a slow device softens the moving room, and is sharp again at rest', async ({ page }) => {
+  await open(page);
+  const r = await page.evaluate(async () => {
+    const { debug } = afterHours.room, sharp = debug.renderer.getPixelRatio();
+    debug.softness = 3;
+    afterHours.room.setLamp(false);
+    afterHours.room.setView('deck');
+    await new Promise(done => setTimeout(done, 2500));
+    return { sharp, rest: debug.renderer.getPixelRatio() };
+  });
+  expect(r.rest).toBe(r.sharp);
+});
 
 test('the journey from shelf to platter never jumps, there or back', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -218,9 +273,9 @@ test('rain and steam move gently, and the room rests once they stop', async ({ p
   const r = await page.evaluate(() => {
     const { weather, room, frame } = afterHours.room.debug;
     frame();
-    const steaming = weather(1);
+    const steaming = weather(1).length > 0;
     for (let k = 0; k < 100; k++) weather(1);
-    const cooled = weather(1);
+    const cooled = weather(1).length > 0;
     const at = () => room.view.material.uniforms.time.value;
     const before = at();
     weather(1);

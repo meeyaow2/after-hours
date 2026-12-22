@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from '../../vendor/RoundedBoxGeometry.js';
 import { createRoom, placeholderCover, sleeveHome, SLEEVE_SIZE, SLEEVE_TURN } from './room.js';
-import { createMaterials, createEnvironment } from './materials.js';
+import { createMaterials, createEnvironment, standard } from './materials.js';
 import { createTurntable, createDisc, SEAT } from './turntable.js';
 import { createChoreography, TURN_TO_DECK } from './choreography.js';
 import { ATMOSPHERES, DEFAULT_ATMOSPHERE } from './atmospheres.js';
@@ -18,7 +18,8 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
   const canvas = document.createElement('canvas');
   canvas.id = 'world3d';
   canvas.setAttribute('aria-hidden', 'true');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+  renderer.debug.checkShaderErrors = false;  // asking makes the browser wait for each one
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -37,20 +38,21 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
   const turntable = createTurntable(materials);
   turntable.root.position.copy(DECK_POSITION);
   scene.add(turntable.root);
-  // Soft occlusion where the plinth meets the cabinet.
-  const contact = new THREE.Mesh(new THREE.PlaneGeometry(3, 2.5), new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, depthWrite: false }));
-  contact.rotation.x = -Math.PI / 2;
-  contact.position.set(0, DECK_POSITION.y + .002, DECK_POSITION.z);
-  scene.add(contact);
 
   /* ---------- Sleeves ---------- */
   const maxAnisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const board = color => new THREE.MeshStandardMaterial({ color, roughness: .9 });
+  const card = options => {
+    const material = standard(options);
+    material.userData.reflect = 0;
+    materials.reflective.push(material);
+    return material;
+  };
+  const board = color => card({ color, roughness: .9 });
   const [edge, spineBack] = [board('#d0c5b5'), board('#1b1511')];
   const sleeveGeometry = new RoundedBoxGeometry(...SLEEVE_SIZE, 2, .008);
   const covers = [];
   const sleeves = records.map((record, i) => {
-    const front = new THREE.MeshStandardMaterial({ map: placeholderCover(record), roughness: .72 });
+    const front = card({ map: placeholderCover(record), roughness: .72 });
     const mesh = new THREE.Mesh(sleeveGeometry, [edge, edge, edge, edge, front, spineBack]);
     mesh.userData.record = i;
     mesh.userData.home = sleeveHome(i);
@@ -66,13 +68,29 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     scene.add(disc.group);
     return disc;
   });
-  const setLabel = (disc, i) => { disc.label.map = covers[i]; disc.label.needsUpdate = true; };
+  // A record playing the house music carries the house label, never the album's.
+  const house = houseLabel();
+  let ownCopy = () => false;
+  const setLabel = (disc, i) => { disc.label.map = ownCopy(i) ? covers[i] : house; };
   const seat = SEAT.clone().add(DECK_POSITION);
-  const flights = createChoreography({ sleeves, discs, seat, turn: SLEEVE_TURN, onSeated: i => on.onSeated?.(i) });
+  const flights = createChoreography({ sleeves, discs, seat, turn: SLEEVE_TURN, onSeated: i => { if (!restoring) on.onSeated?.(i); } });
 
   /* ---------- State ---------- */
   let motor = 'stopped', hover = -1, focused = -1, view = 'shelves', blend = 0, dirty = 3;
-  let inset = { right: 0, bottom: 0 }, seatedSpin = 0, shadowsStale = true;
+  let inset = { right: 0, bottom: 0 }, seatedSpin = 0, restoring = false;
+  /* Three lights cast shadows. Each map is redrawn only when something in it has
+     moved, and one at a time while things are moving. */
+  const casters = [room.lights.fill, room.lights.key, room.lights.sun];
+  const stale = new Set(casters);
+  const modest = Math.min(innerWidth, innerHeight) < 700 || navigator.deviceMemory < 4;
+  for (const { shadow } of casters) { shadow.autoUpdate = false; if (modest) shadow.mapSize.set(1024, 1024); }
+  const shadowsMoved = () => casters.forEach(l => stale.add(l));
+  const waiting = () => [...stale].filter(l => l.intensity > 0);
+  function refreshShadows(some) {
+    const due = waiting().slice(0, some ? 1 : 3);
+    for (const light of due) { stale.delete(light); light.shadow.needsUpdate = true; }
+    if (due.length) renderer.shadowMap.needsUpdate = true;
+  }
   const invalidate = (frames = 2) => { dirty = Math.max(dirty, frames); };
   addEventListener('afterhours:invalidate', () => invalidate());
 
@@ -114,7 +132,7 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     for (const k of ['hemi', 'ambient', 'fill', 'sun', 'side', 'lamp', 'globe', 'key']) {
       lights[k].color.copy(s[k].color);
       lights[k].intensity = s[k].level * (k === 'lamp' ? lamp : k === 'hemi' || k === 'ambient' || k === 'fill' ? spill : 1);
-      if (s[k].position && !lights[k].position.equals(s[k].position)) { lights[k].position.copy(s[k].position); shadowsStale = true; }
+      if (s[k].position && !lights[k].position.equals(s[k].position)) { lights[k].position.copy(s[k].position); if (lights[k].castShadow) stale.add(lights[k]); }
     }
     for (const k of ['shelfTop', 'shelfLow']) { lights[k].color.copy(s.strip.color); lights[k].intensity = s.strip.level; }
     room.shelfGlow.color.copy(s.strip.color);
@@ -138,7 +156,6 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
       fade = null;
       paint(target);
       environment.bake(target.env);
-      shadowsStale = true;
     } else { fade = { from: light, to: target, t: 0 }; baked = 0; }
   }
   function setLamp(on, { immediate = false } = {}) {
@@ -148,14 +165,16 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
   }
 
   /* ---------- Framing ---------- */
-  const size = { w: 1, h: 1 };
+  const size = { w: 1, h: 1 }, base = { x: 0, y: 0 };
+  let finest = 1;
   function resize() {
     size.w = host.clientWidth || innerWidth;
     size.h = host.clientHeight || innerHeight;
     const compact = size.w < 700;
     wall.fov = compact ? 63 : 48;
     wall.position.z = size.w >= 700 && size.w < 1100 ? 11.25 : 7.8;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, compact ? 1.5 : 1.75));
+    finest = Math.min(devicePixelRatio, compact ? 1.5 : 1.75);
+    renderer.setPixelRatio(finest);
     renderer.setSize(size.w, size.h, false);
     invalidate();
   }
@@ -174,8 +193,10 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     // With height to spare, a phone shows the deck low, just above the player.
     const spare = Math.max(0, freeH - 1.18 * size.h / (Math.tan(THREE.MathUtils.degToRad(deckFov / 2)) * distance));
     const drop = size.w < 700 ? spare * 0.34 : 0;
-    camera.setViewOffset(size.w, size.h, inset.right / 2 * t, (inset.bottom / 2 - drop) * t, size.w, size.h);
+    base.x = inset.right / 2 * t; base.y = (inset.bottom / 2 - drop) * t;
+    camera.setViewOffset(size.w, size.h, base.x, base.y, size.w, size.h);
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
   }
 
   /* ---------- Pointer ---------- */
@@ -229,6 +250,19 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     return rects;
   }
 
+  /* Where a box in the room falls on screen, or null when out of sight. */
+  const corner = new THREE.Vector3();
+  function onScreen({ min, max }, pad = 4) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const x of [min.x, max.x]) for (const y of [min.y, max.y]) for (const z of [min.z, max.z]) {
+      corner.set(x, y, z).project(camera);
+      const px = (corner.x + 1) / 2 * size.w, py = (1 - corner.y) / 2 * size.h;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(size.w, x1 + pad); y1 = Math.min(size.h, y1 + pad);
+    return x1 - x0 > 1 && y1 - y0 > 1 ? { x0, y0, x1, y1 } : null;
+  }
+
   /* The same for the lamp, speakers and cup. Null when out of frame. */
   function propRects() {
     const saved = blend;
@@ -253,32 +287,32 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
   /* ---------- Loop ---------- */
   const clock = new THREE.Clock();
   let lastYaw = 0, lastPitch = 0;
-  function step(dt) {
-    let moving = false;
-    const instant = reduced.matches;
-    const mark = () => { moving = shadowsStale = true; };
+  const STILL = 0, TURNING = 1, MOVING = 2;  // nothing, only the turntable, or the room
+  function step(dt, instant = reduced.matches) {
+    let moving = STILL;
+    const mark = () => { moving = MOVING; shadowsMoved(); };
     if (fade) {
       fade.t = Math.min(1, fade.t + dt / 2.6);
       paint(mix(fade.from, fade.to, ease(fade.t)));
-      // Reflections are the costly part, so they follow in eight steps.
-      const stage = Math.ceil(fade.t * 8);
+      // Reflections are the costly part, so they follow in six steps.
+      const stage = Math.ceil(fade.t * 6);
       if (stage !== baked) { baked = stage; environment.bake(light.env); }
       if (fade.t === 1) fade = null;
-      moving = true;
+      moving = MOVING;
     }
     if (lamp !== lampGoal) {                 // a filament warms and cools; it does not blink
       lamp = THREE.MathUtils.damp(lamp, lampGoal, lampGoal ? 9 : 7, dt);
       if (Math.abs(lamp - lampGoal) < .004) lamp = lampGoal;
       paint(light);
-      moving = true;
+      moving = MOVING;
     }
     if (flights.update(dt, { armClear: turntable.armIsHome(), instant })) mark();
 
     const playing = motor === 'playing', cued = motor === 'paused';
-    if (turntable.update(dt, { playing, cued, progress: on.getProgress?.() ?? 0, instant })) moving = true;
+    if (turntable.update(dt, { playing, cued, progress: on.getProgress?.() ?? 0, instant })) moving ||= TURNING;
     // A turning record casts the same shadow, so only moving parts redraw it.
     if (Math.abs(turntable.state.yaw - lastYaw) + Math.abs(turntable.state.pitch - lastPitch) > .0015) {
-      lastYaw = turntable.state.yaw; lastPitch = turntable.state.pitch; mark();
+      lastYaw = turntable.state.yaw; lastPitch = turntable.state.pitch; shadowsMoved();
     }
     for (const disc of discs) if (disc.index >= 0 && flights.progress(disc.index) === 1) {
       if (seatedSpin !== turntable.platter.rotation.y) {
@@ -302,33 +336,84 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     if (blend !== follow) {
       blend = instant ? follow : THREE.MathUtils.clamp(blend + Math.sign(follow - blend) * dt / 1.7, 0, 1);
       if (Math.abs(blend - follow) < .001) blend = follow;
-      moving = true;
+      moving = MOVING;
     }
     return moving;
   }
+
   /* Rain and steam are gentle, so they run at 24 frames a second, and only
      while they can be seen. A device that struggles to draw them gets still
      glass and no steam instead. */
-  const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4();
+  const box = o => new THREE.Box3().setFromObject(o);
+  const area = { deck: box(turntable.root).expandByVector(new THREE.Vector3(.06, .10, .06)), window: box(room.view), steam: null };
+  if (room.cup) { const { x, y, z } = room.cup.root.position; area.steam = new THREE.Box3(new THREE.Vector3(x - .24, y + .26, z - .24), new THREE.Vector3(x + .24, y + 1.2, z + .24)); }
   const COOLS = 80;                          // seconds until the cup stops steaming
   let heat = COOLS, drift = 0, strain = 0, calm = false;
   function weather(dt) {
-    if (reduced.matches || calm) return false;
-    const raining = light.rain > .01 && frustum.intersectsObject(room.view);
-    if (raining) room.view.material.uniforms.time.value += dt;
-    const steaming = room.cup && heat > 0;
-    if (steaming) {
+    const seen = [];
+    if (reduced.matches || calm) return seen;
+    const raining = light.rain > .01 && onScreen(area.window);
+    if (raining) { room.view.material.uniforms.time.value += dt; seen.push(area.window); }
+    if (room.cup && heat > 0) {
       heat = Math.max(0, heat - dt);
       const { uniforms } = room.cup.steam.material;
       uniforms.time.value += dt;
       uniforms.heat.value = Math.min(1, heat / 25, (COOLS - heat) / 2 + .02);
       room.cup.steam.visible = heat > 0;
       room.cup.steam.rotation.y = Math.atan2(camera.position.x - room.cup.root.position.x, camera.position.z - room.cup.root.position.z);
+      if (onScreen(area.steam)) seen.push(area.steam);
     }
-    return raining || (steaming && frustum.intersectsObject(room.cup.steam));
+    return seen;
   }
   function warmCup() { heat = COOLS; invalidate(); }
   if (room.cup && reduced.matches) room.cup.steam.visible = false;
+
+  /* Draws the whole room or, when only the rain, steam or turntable has moved,
+     just those parts of the picture. */
+  function draw(parts = null) {
+    frame();
+    if (!parts) {
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, size.w, size.h);
+      renderer.render(scene, camera);
+      stats.frames++;
+      return;
+    }
+    const ratio = renderer.getPixelRatio(), { width: W, height: H } = canvas;
+    renderer.setScissorTest(true);
+    for (const at of parts.map(p => onScreen(p)).filter(Boolean)) {
+      // Whole pixels, so each part lines up with the picture around it.
+      const x = Math.floor(at.x0 * ratio), y = Math.floor(at.y0 * ratio);
+      const w = Math.min(W, Math.ceil(at.x1 * ratio)) - x, h = Math.min(H, Math.ceil(at.y1 * ratio)) - y;
+      for (const set of ['setViewport', 'setScissor']) renderer[set](x / ratio, (H - y - h) / ratio, w / ratio, h / ratio);
+      camera.setViewOffset(size.w, size.h, base.x + x / ratio, base.y + y / ratio, w / ratio, h / ratio);
+      camera.updateProjectionMatrix();
+      renderer.render(scene, camera);
+      stats.parts++;
+    }
+    frame();
+  }
+
+  /* While the room is moving, a slow device draws fewer pixels. The moment it
+     rests it is drawn again at full sharpness. The turntable is never softened:
+     if turning it is too much, it turns at half the frame rate. */
+  const SOFTER = [Infinity, 1.25, 1, .75];
+  let softness = 0, pace = 0, run = 0, halfRate = false, skipped = false, turned = 0;
+  function measure(dt, moving) {
+    run = moving ? run + 1 : 0;
+    if (!run) { pace = 0; return; }
+    if (run < 4) return;                     // the first frames after a rest prove nothing
+    pace = pace ? pace * .85 + dt * .15 : dt;
+    if (run < 14 || pace < 1 / 36) return;
+    if (moving === MOVING && softness < 3) softness++;
+    else if (moving === TURNING) halfRate = true;
+    run = pace = 0;
+  }
+  function setSharpness(ratio) {
+    if (Math.abs(renderer.getPixelRatio() - ratio) < .001) return;
+    renderer.setPixelRatio(ratio);           // this clears the picture, so all of it is due
+    dirty = Math.max(dirty, 1);
+  }
 
   function tick() {
     if (lost) return;
@@ -336,31 +421,68 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     const dt = Math.min(.1, clock.getDelta());
     if (!calm && !document.hidden) {
       strain = Math.max(0, strain + (dt > .06 ? 1 : -.5));
-      if (strain > 40) { calm = true; if (room.cup) room.cup.steam.visible = false; }
+      if (strain > 40) { calm = true; if (room.cup) room.cup.steam.visible = false; invalidate(1); }
     }
-    const moving = step(dt);
+    const moving = step(dt), parts = [];
+    measure(dt, moving);
+    if (moving === MOVING) dirty = Math.max(dirty, 1);
+    else if (moving === TURNING) {
+      skipped = halfRate && !skipped;
+      if (!skipped) parts.push(area.deck);
+      turned++;
+    } else if (turned) { turned = 0; invalidate(1); }
     drift += dt;
-    if (moving) dirty = Math.max(dirty, 1);
-    if (drift >= 1 / 24 && !document.hidden) { if (weather(drift)) dirty = Math.max(dirty, 1); drift = 0; }
-    if (dirty <= 0) return;                  // nothing changed, so leave the GPU alone
-    dirty--;
-    frame();
-    camera.updateMatrixWorld();
-    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    if (shadowsStale) { renderer.shadowMap.needsUpdate = true; shadowsStale = false; }
-    renderer.render(scene, camera);
-    stats.frames++;
+    if (drift >= 1 / 24 && !document.hidden) { parts.push(...weather(drift)); drift = 0; }
+    setSharpness(moving === MOVING ? Math.min(finest, SOFTER[softness]) : finest);
+    if (!moving && waiting().length) dirty = Math.max(dirty, 1);
+    if (dirty <= 0 && !parts.length) return; // nothing changed, so leave the GPU alone
+    refreshShadows(!!moving);
+    if (dirty > 0) { dirty--; draw(); } else draw(parts);
   }
-  const stats = { frames: 0 };
+  const stats = { frames: 0, parts: 0 };
+
+  /* A graphics card finishes building a program the first time it is used. One
+     material of each kind is drawn very small, with a pause after each, so the
+     page stays quick to respond while the room gets ready behind it. */
+  const drawn = () => new Promise(done => {
+    const gl = renderer.getContext(), fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const check = () => (gl.isContextLost() || gl.clientWaitSync(fence, 0, 0) !== gl.TIMEOUT_EXPIRED ? done() : setTimeout(check, 6));
+    setTimeout(check, 0);
+  });
+  async function warmUp() {
+    await renderer.compileAsync(scene, camera).catch(() => {});
+    const kinds = new Map(), meshes = [];
+    scene.traverse(o => {
+      if (!o.isMesh) return;
+      meshes.push([o, o.frustumCulled]);
+      for (const m of [].concat(o.material)) {
+        const kind = [m.type, m.side, m.transparent, !!m.normalMap, !!m.bumpMap, m.isShaderMaterial && m.uuid].join();
+        if (!kinds.has(kind)) kinds.set(kind, o);
+      }
+    });
+    for (const [o] of meshes) o.layers.set(1);
+    renderer.setViewport(0, 0, 8, 8);
+    for (const o of kinds.values()) {
+      o.layers.set(0); o.frustumCulled = false;
+      renderer.render(scene, camera);
+      await drawn();
+      o.layers.set(1);
+    }
+    for (const [o, culled] of meshes) { o.layers.set(0); o.frustumCulled = culled; }
+    renderer.setViewport(0, 0, size.w, size.h);
+  }
 
   resize();
   new ResizeObserver(() => { resize(); on.onResize?.(); }).observe(host);
   setLamp(lampOn, { immediate: true });
   setAtmosphere(atmosphere, { immediate: true });
   frame();
-  renderer.shadowMap.needsUpdate = true;
-  await renderer.compileAsync(scene, camera).catch(() => {});
-  renderer.render(scene, camera);
+  await drawn();
+  await warmUp();
+  refreshShadows();
+  draw();
+  await drawn();
   requestAnimationFrame(tick);
 
   const loader = new THREE.TextureLoader().setCrossOrigin('anonymous');
@@ -376,6 +498,20 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
         invalidate();
       }, undefined, () => {});
     },
+    /* Picks up where the flat room was: this record is already on the platter. */
+    restore(i) {
+      restoring = true;
+      flights.fetch(i, setLabel);
+      step(0, true);
+      restoring = false;
+      invalidate();
+    },
+    /* Says which records play the visitor's own copy, and so show its label. */
+    setOwnCopies(test) {
+      ownCopy = test;
+      for (const d of discs) if (d.index >= 0) setLabel(d, d.index);
+      invalidate();
+    },
     fetch: i => { focused = hover = -1; invalidate(); return flights.fetch(i, setLabel); },
     putBack: () => { flights.putBack(); invalidate(); },
     seated: () => flights.seated(),
@@ -387,16 +523,27 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     press(name) { turntable.press(name); invalidate(); },
     refresh: () => invalidate(),
     sleeveRects, propRects, setAtmosphere, setLamp, warmCup,
-    debug: { room, weather, get light() { return light; }, get lamp() { return lamp; }, get fading() { return !!fade; }, THREE, renderer, scene, camera, sleeves, discs, flights, turntable, stats, invalidate, frame, advance(ms) { for (; ms > 0; ms -= 16) step(.016); invalidate(); }, get blend() { return blend; } },
+    debug: { room, weather, draw, area, get softness() { return softness; }, set softness(v) { softness = v; }, get light() { return light; }, get lamp() { return lamp; }, get fading() { return !!fade; }, THREE, renderer, scene, camera, sleeves, discs, flights, turntable, stats, invalidate, frame, advance(ms) { for (; ms > 0; ms -= 16) step(.016); invalidate(); }, get blend() { return blend; } },
   };
 }
 
-function contactShadow() {
+/* The label on every record that plays the house music. */
+function houseLabel() {
   const c = document.createElement('canvas');
-  c.width = 384; c.height = 320;
+  c.width = c.height = 512;
   const p = c.getContext('2d');
-  // Only the blurred shadow of an off-canvas block is drawn. Safari has no canvas filters.
-  p.shadowBlur = 26; p.shadowOffsetX = 1000; p.shadowColor = 'rgba(0,0,0,.82)';
-  p.fillRect(384 * (.5 - 1.1 / 3) - 1000, 320 * (.5 - .86 / 2.5), 384 * 2.2 / 3, 320 * 1.72 / 2.5);
-  return new THREE.CanvasTexture(c);
+  p.fillStyle = '#d9c8a8'; p.fillRect(0, 0, 512, 512);
+  p.strokeStyle = '#6a4a32'; p.lineWidth = 2;
+  for (const r of [238, 230]) { p.beginPath(); p.arc(256, 256, r, 0, Math.PI * 2); p.stroke(); }
+  p.fillStyle = '#3a2618'; p.textAlign = 'center';
+  p.font = '500 62px "Cormorant Garamond", Georgia, serif';
+  p.fillText('after hours', 256, 172);
+  p.font = '500 21px "DM Sans", Arial, sans-serif';
+  p.letterSpacing = '4px';
+  p.fillText('HOUSE RECORD', 258, 356);
+  p.fillText('33', 258, 392);
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
 }

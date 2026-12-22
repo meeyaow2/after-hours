@@ -108,8 +108,8 @@ export const SOUNDS = {
 };
 
 export function createAmbience({ scene, volume, onChange }) {
-  let ctx = null, master = null, current = null, timer = 0, on = false, silent = false, aside = false;
-  const level = () => (on && !silent && !aside ? volume : 0);
+  let ctx = null, master = null, current = null, timer = 0, on = false, silent = false;
+  const level = () => (on && !silent ? volume : 0);
   const glide = (param, value, seconds) => {
     const t = ctx.currentTime;
     param.cancelScheduledValues(t);
@@ -163,8 +163,6 @@ export function createAmbience({ scene, volume, onChange }) {
       onChange();
     },
     setVolume(value) { volume = value; if (master) glide(master.gain, level(), .08); },
-    /* Spotify's music is not to be mixed with other sound. */
-    giveWay(value) { if (aside === value) return; aside = value; if (master) glide(master.gain, level(), 1); },
     silence(value) { silent = value; if (master) glide(master.gain, level(), .4); },
   };
 }

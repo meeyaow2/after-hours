@@ -1,56 +1,73 @@
-# Playing the records with permission
+# Playing music independently
 
-A proposal for Amanda to decide on. Nothing in `assets/audio/` has been changed, moved or deleted. This is a practical summary, not legal advice.
+A proposal for Amanda to decide on. Nothing in `assets/audio/` has been changed, moved or deleted, and the live site is untouched. This is a practical summary, not legal advice.
 
-## What is hosted now
+After Hours needs no account, sign-in, subscription or streaming service. It plays its own licensed music, and visitors can add their own files.
 
-Twelve MP3s, about 44 MB, each a full commercial recording. Anyone can download them from the public site, and from the repository if it is public.
+## How it works on the development branch
 
-| Record | What the file's own tags say |
+| Part | What happens |
 | --- | --- |
-| Easy On Me | AdeleVEVO, "Official Lyric Video" |
-| Heartbreak Anniversary | GiveonVEVO, "Official Audio" |
-| SLOW DANCING IN THE DARK | 7clouds, "(Lyrics)" |
-| Soft Spot | Polar Records, "(Lyrics)" |
-| When I Was Your Man | "Music - Topic" |
-| Test Of Time, Die With A Smile, LIMBO, Is It A Crime?, ocean eyes | "Topic" channels |
-| BIRDS OF A FEATHER, Someone Like You | No tags |
+| **House records** | Five public domain jazz recordings, hosted in `assets/music/`. Any of the twelve records plays one of these |
+| **Your own copy** | *Add your own copy* links an audio file on the visitor's device to the record on the turntable |
+| **Outside link** | *Listen on Spotify* opens the song on Spotify in a new tab. There is no embedded player, and nothing on the page connects to Spotify |
+| **Background jazz** | The same five recordings, with their own volume |
+| **Room sound** | Generated in the browser, with its own volume |
 
-Names such as "VEVO" and "Topic" are YouTube channel names. No licence is recorded for any of the twelve. Two `.mp4` files of 912 bytes contain no music and are not used.
+### The sleeve and the music are never confused
 
-## Recommendation: play the twelve through Spotify
+- The player's heading names the music that is really playing. A house record says "House record", then its own title and band.
+- Below it, the page says that the chosen song isn't on the site.
+- The disc carries a plain After Hours label. The album's artwork appears on the disc only when the visitor's own copy is playing.
 
-The page now drives Spotify's official player through its [iFrame API](https://developer.spotify.com/documentation/embeds/tutorials/using-the-iframe-api).
+### Files stay on the device
 
-- Spotify hosts and licenses the music. The site hosts none of it.
-- The player reports what is really playing. The platter turns and the arm moves only after that report, never because Play was pressed.
-- Play, pause, stop and the position slider in the room control Spotify's player.
-- If Spotify's API can't be reached, its ordinary embed appears, the page says so and the turntable stays still.
+- An added file is stored in that browser (IndexedDB) and played from there. The code that handles it makes no network request, and a test checks that none is sent.
+- *Remove* deletes the browser's copy. The original file isn't touched.
+- If the browser blocks storage, the file works for that visit and the page says so.
+- Clearing the browser's data also clears added files.
 
-What changes for visitors:
+## The house records
 
-- Spotify marks the player "Preview" for people who aren't signed in, so expect them to hear a short excerpt.
-- Spotify's player has no volume control a page can use, so the record's volume slider is hidden.
-- Jazz and room sound pause while Spotify plays, so records can't be layered with rain.
+Live jazz orchestras of the United States Army and Air Force: trumpets, trombones, saxophones, piano, bass and drums, played by people. Every piece was written by a member of the band. Sources and evidence are in [`CREDITS.md`](CREDITS.md).
 
-**Try it:** add `?source=spotify` to the address. It ignores the MP3s for that visit.
+Three things to know before launch:
 
-**To switch for good:** remove the twelve `audio` lines from `js/catalogue.js`, then delete the files. Deleting them leaves copies in the repository's history, so removing those as well is a separate decision.
+1. **Public domain in the United States.** Work made by government staff as part of their duties has no US copyright. The government may still claim copyright elsewhere. Free Music Archive labels the Army album Public Domain Mark 1.0 with no country limit, but ask the bands if you want certainty for other countries.
+2. **They are big bands.** They have real warmth, but also applause and loud passages. A quieter trio or quartet would suit the late-night rooms better. Commissioning or licensing one is the best later upgrade.
+3. **No endorsement.** The credit says the bands don't endorse the site. Their names and badges shouldn't be used to suggest otherwise.
 
-## Check before launch
+Left out on purpose: *Stardust*, *Main Stem* and *Barbara* from the same album, because outside composers wrote them.
 
-Using an embed means accepting the [Spotify Developer Terms](https://developer.spotify.com/terms). Read them and the [Developer Policy](https://developer.spotify.com/policy) with these questions in mind:
+## Rights review
 
-1. **Visuals moving with the music.** Spotify's terms are reported to restrict synchronising recordings with visual media such as film or adverts. I could not confirm the current wording. A platter that starts and stops with playback seems modest, but ask Spotify if in doubt.
-2. **Other sound at the same time.** The policy bars mixing or overlapping Spotify's music with other audio. For that reason, jazz and room sound step aside while Spotify plays, whatever the settings say.
-3. **Commercial use.** The policy limits it. A portfolio piece without adverts or payment is a different case from a product.
+### Commercial recordings
 
-## Alternatives
+Twelve MP3s, about 44 MB, each a full commercial recording. No licence is recorded for any of them, and their tags name YouTube channels (VEVO, "Topic", 7clouds, Polar Records). Two `.mp4` files of 912 bytes contain no music.
 
-| Option | Good for | Catch |
-| --- | --- | --- |
-| License these recordings | Keeping these songs with full control | Needs both the label and the publisher for each song. Usually costly for a personal project |
-| Licensed or Creative Commons records | Full songs for everyone, volume control, full turntable behaviour | A different collection |
-| A mix: the twelve through Spotify, plus a few licensed records | Showing the whole experience to every visitor | Would need new sleeves, so not without Amanda's approval |
+| Place | State |
+| --- | --- |
+| Development branch | The files are still in `assets/audio/`, but the page no longer uses them |
+| Live site | Still plays all twelve, and anyone can download them |
+| `main` | Still holds all twelve |
+| Repository history | Added in commit `11a3986`. They stay downloadable from history even after deletion, because the repository is public |
 
-Background jazz is already licensed (Kevin MacLeod, CC BY 4.0). Room sound is generated in the browser, so there is nothing to license.
+The files: `Adele-Easy-On-Me`, `adele-someone-like-you`, `Billie-Eilish-birds-of-a-feather`, `bruno-mars-lady-gaga-Die-With-A-Smile`, `bruno-mars-when-i-was-your-man`, `GIVĒON- Heartbreak-Anniversary`, `Joji - SLOW DANCING IN THE DARK`, `keshi-limbo`, `keshi-Soft-Spot`, `no-guidance-is-it-a-crime`, `ocean-eyes` and `Test Of Time`.
+
+**Recommended order**, each step needing Amanda's approval:
+
+1. Delete the fourteen files on the development branch.
+2. Merge, which removes them from the live site. If the review takes a while, remove them from `main` sooner.
+3. Decide about history. Either make the repository private, which may stop GitHub Pages on a free plan, or rewrite history to remove the files. A rewrite changes every commit ID and can't be undone easily.
+
+### Album artwork
+
+No artwork is stored in the repository. The development branch links to Apple's image server. The live site links to nine websites, including shops and radio stations. Album artwork belongs to the labels and artists either way.
+
+| Option | Effect |
+| --- | --- |
+| **A. Sleeves drawn for this project** (recommended) | Same shelf, records, colours and titles, with no artwork. Add `?covers=own` to the address to see it |
+| B. Keep Apple's artwork | Apple's terms allow it to promote the music, next to a link to its store. The page has no such link, and a listening room may not count as promotion |
+| C. Ask the labels | Certain, but slow for twelve records |
+
+The collection stays as it is in every option.

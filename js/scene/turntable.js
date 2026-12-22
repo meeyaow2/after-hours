@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from '../../vendor/RoundedBoxGeometry.js';
-import { canvasTexture } from './materials.js';
+import { canvasTexture, standard } from './materials.js';
 
 /* A belt-drive deck in the manner of the early 1970s.
    One unit is 217 mm, which makes the 12-inch record 0.692 in radius. Every
@@ -124,7 +124,7 @@ const pressingRing = new THREE.TorusGeometry(LABEL_RADIUS * 0.42, 0.0012, 4, 64)
 export function createDisc(materials) {
   const group = new THREE.Group();
   group.name = 'Disc';
-  const label = new THREE.MeshStandardMaterial({ roughness: 0.78 });
+  const label = standard({ roughness: 0.78 });
   materials.reflective.push(label);
   for (const side of [1, -1]) {
     const face = new THREE.Group();
@@ -270,10 +270,13 @@ export function createTurntable(materials) {
   /* Brushed top plate, inset with a shadow gap */
   add(plateGeometry(roundedRect(2.0, 1.52, 0.035), 0.004, 0.001), m.recess, 0, PLINTH_TOP + 0.002, 0, root, false);
   add(plateGeometry(roundedRect(1.976, 1.496, 0.028), 0.012, 0.004), m.plate, 0, PLATE_TOP, 0).name = 'TopPlate';
-  const print = add(new THREE.PlaneGeometry(1.98, 1.5).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({
+  const ink = standard({
     map: canvasTexture(2048, 1552, screenPrint, { srgb: true }), transparent: true, depthWrite: false, roughness: 0.8,
     polygonOffset: true, polygonOffsetFactor: -2,
-  }), 0, PLATE_TOP + 0.0012, 0, root, false);
+  });
+  ink.userData.reflect = 0;
+  m.reflective.push(ink);
+  const print = add(new THREE.PlaneGeometry(1.98, 1.5).rotateX(-Math.PI / 2), ink, 0, PLATE_TOP + 0.0012, 0, root, false);
   print.renderOrder = 1;
   for (const [x, z, t] of [[-0.95, -0.71, 0.4], [0.95, -0.71, 1.9], [-0.95, 0.71, 2.6], [0.95, 0.71, 1.1]]) screw(x, PLATE_TOP, z, 0.017, root, t);
 
@@ -451,17 +454,20 @@ export function createTurntable(materials) {
   };
   add(new RoundedBoxGeometry(0.1, 0.016, 0.076, 3, 0.003), m.satin, -0.03, -0.015, 0, head);
   add(profile([[-0.084, -0.022], [0.024, -0.022], [0.027, -0.046], [0.014, -0.06], [-0.022, -0.064], [-0.03, -0.09], [-0.074, -0.084], [-0.084, -0.06]], 0.062, 0.004), m.black, 0, 0, 0, head).name = 'Cartridge';
-  const guard = add(profile([[-0.025, -0.061], [0.013, -0.058], [0.027, -0.066], [0.02, -0.088], [0.006, -0.097], [-0.03, -0.094]], 0.046, 0.003), new THREE.MeshStandardMaterial({ color: 0x4c1b13, roughness: 0.42 }), 0, 0, 0, head);
+  const guard = add(profile([[-0.025, -0.061], [0.013, -0.058], [0.027, -0.066], [0.02, -0.088], [0.006, -0.097], [-0.03, -0.094]], 0.046, 0.003), standard({ color: 0x4c1b13, roughness: 0.42 }), 0, 0, 0, head);
   m.reflective.push(guard.material);
   rod(V(-0.022, -0.093, 0), V(0.0, -0.1085, 0), 0.0024, m.satin, head, 10);
   const stylus = add(new THREE.ConeGeometry(0.0028, 0.011, 12), m.chrome, 0.0005, -0.1125, 0, head);
   stylus.rotation.x = Math.PI;
   stylus.name = 'Stylus';
   [0xb7342a, 0x2f5d8c, 0xd9d4c8, 0x3d7a4a].forEach((color, i) => {
+    const insulation = standard({ color, roughness: 0.6 });
+    insulation.userData.reflect = 0;
+    m.reflective.push(insulation);
     const z = (i - 1.5) * 0.014;
     add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
       V(-0.215, -0.008, z * 0.5), V(-0.17, -0.028 - (i % 2) * 0.006, z * 1.1), V(-0.12, -0.036, z), V(-0.082, -0.03, z),
-    ]), 14, 0.0022, 6), new THREE.MeshStandardMaterial({ color, roughness: 0.6 }), 0, 0, 0, head, false);
+    ]), 14, 0.0022, 6), insulation, 0, 0, 0, head, false);
   });
 
   /* ---------- Motion ---------- */

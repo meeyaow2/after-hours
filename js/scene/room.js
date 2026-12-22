@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createWindowView, sunSlide } from './window.js';
-import { canvasTexture } from './materials.js';
+import { canvasTexture, standard, matt, blank } from './materials.js';
 import { createSpeaker, createLamp, createCup } from './objects.js';
 
 /* The listening room: shelves, speakers, lantern, sideboard and screens.
@@ -48,8 +48,14 @@ function grain(geometry, along, across, offset = 0) {
 export function createRoom(scene, materials, { cup: withCup = true } = {}) {
   const { cabinet } = materials;
   // Matt surfaces cover most of the screen, so they skip the cost of gloss.
-  const m = (color, roughness = .8) => (roughness >= .8 ? new THREE.MeshLambertMaterial({ color }) : new THREE.MeshStandardMaterial({ color, roughness }));
-  const wall = m('#ffffff', .95), sideWood = m('#5d4f45', .9), floorMat = m('#4a3d34', .74), shelfMat = m('#87766a', .74);
+  const glossy = (options, reflect) => {
+    const material = standard(options);
+    material.userData.reflect = reflect;
+    materials.reflective.push(material);
+    return material;
+  };
+  const m = (color, roughness = .8, reflect = 0) => (roughness >= .8 ? matt({ color }) : glossy({ color, roughness }, reflect));
+  const wall = m('#ffffff', .95), sideWood = m('#5d4f45', .9), floorMat = m('#4a3d34', .66, .15), shelfMat = m('#87766a', .74);
   const joinery = m('#6a584c', .8);
   for (const w of [sideWood, floorMat, shelfMat, joinery]) w.map = materials.walnut.map;
   wall.map = plaster('#6b594b');
@@ -75,7 +81,7 @@ export function createRoom(scene, materials, { cup: withCup = true } = {}) {
   grain(block(8.8, 3.2, .20, sideWood, 0, 2.6, -3.09).geometry, .24, .9, .2);
   for (const y of [1.03, 2.57, 4.1]) grain(block(8.95, .14, .48, shelfMat, 0, y, -2.79).geometry, .3, 1.3, y);
   for (const x of [-4.45, -2.967, -1.483, 0, 1.483, 2.967, 4.45]) grain(block(.13, 3.15, .52, shelfMat, x, 2.55, -2.8).geometry, 1.2, .3, x * .3);
-  const shelfGlow = new THREE.MeshBasicMaterial({ color: 0xb88251, transparent: true, opacity: .26, depthWrite: false });
+  const shelfGlow = new THREE.MeshBasicMaterial({ map: blank, color: 0xb88251, transparent: true, opacity: .26, depthWrite: false });
   for (const y of [1.10, 2.64, 4.17]) {
     const strip = new THREE.Mesh(new THREE.BoxGeometry(8.55, .018, .028), shelfGlow);
     strip.position.set(0, y, -2.50); scene.add(strip);
@@ -93,7 +99,7 @@ export function createRoom(scene, materials, { cup: withCup = true } = {}) {
   /* Sideboard, globe lamp and plant */
   grain(block(2.1, .18, .78, shelfMat, 6.7, .75, -2.5).geometry, .3, 1.3);
   ['#6f5645', '#4b463c', '#93816b', '#46362e'].forEach((c, i) => block(.62, .075, .38, m(c), 6.4, .9 + i * .08, -2.4));
-  const globeMat = new THREE.MeshStandardMaterial({ color: 0xffd9a2, emissive: 0xffb16b, emissiveIntensity: 1.6, roughness: 1 });
+  const globeMat = glossy({ color: 0xffd9a2, emissive: 0xffb16b, emissiveIntensity: 1.6, roughness: 1 }, 0);
   const globe = new THREE.Mesh(new THREE.SphereGeometry(.29, 24, 14), globeMat);
   globe.position.set(7.18, 1.22, -2.3); scene.add(globe);
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(.29, .29, .5, 40), joinery);
@@ -110,7 +116,7 @@ export function createRoom(scene, materials, { cup: withCup = true } = {}) {
 
   /* The window on the left, and its paper screen on the right */
   const slat = m('#33241a', .85);
-  const paper = new THREE.MeshStandardMaterial({ color: 0xcbb8a0, roughness: 1, transparent: true, opacity: .56, side: THREE.DoubleSide });
+  const paper = m('#a19280', 1);
   const view = createWindowView(2.63, 3.92);
   for (const [sideX, pane] of [[-8.15, view], [9.3, new THREE.Mesh(new THREE.PlaneGeometry(2.63, 3.92), paper)]]) {
     grain(block(3, 4.65, .13, joinery, sideX, 2.31, -3.20, false).geometry, .5, .16, .4);
@@ -120,7 +126,7 @@ export function createRoom(scene, materials, { cup: withCup = true } = {}) {
   }
 
   /* Hanging lamp */
-  const lamp = createLamp(materials);
+  const lamp = createLamp(materials, glossy);
   lamp.root.position.set(5.3, 3.91, -2.05);
   scene.add(lamp.root);
 
@@ -130,8 +136,19 @@ export function createRoom(scene, materials, { cup: withCup = true } = {}) {
   }
 
   /* A cup of coffee beside the turntable */
-  const cup = withCup ? createCup() : null;
+  const cup = withCup ? createCup(glossy) : null;
   if (cup) { cup.root.position.set(1.72, .795, 2.05); scene.add(cup.root); }
+
+  /* Where things stand, a little light is lost. */
+  const contact = new THREE.MeshBasicMaterial({ map: contactShadow(), transparent: true, depthWrite: false });
+  const rest = (x, y, z, w, d) => {                // w and d are the footprint
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(w * 3 / 2.2, d * 2.5 / 1.72).rotateX(-Math.PI / 2), contact);
+    o.position.set(x, y, z);
+    scene.add(o);
+  };
+  rest(0, .797, 2.4, 2.2, 1.72);
+  for (const x of [-5.6, 5.6]) rest(x, -.026, -2.42, .78, .72);
+  if (cup) rest(cup.root.position.x, .7965, cup.root.position.z, .25, .25);
 
   /* Lights. Colours and levels come from the atmosphere. */
   const hemi = new THREE.HemisphereLight(); scene.add(hemi);
@@ -166,6 +183,16 @@ export function createRoom(scene, materials, { cup: withCup = true } = {}) {
     shelfTop: point(0, 3.4, -.9, 5), shelfLow: point(0, 1.8, -.9, 5),
   };
   return { lights, shelfGlow, globeMat, view, paper, lamp, speakers, cup };
+}
+
+function contactShadow() {
+  const c = document.createElement('canvas');
+  c.width = 384; c.height = 320;
+  const p = c.getContext('2d');
+  // Only the blurred shadow of an off-canvas block is drawn. Safari has no canvas filters.
+  p.shadowBlur = 26; p.shadowOffsetX = 1000; p.shadowColor = 'rgba(0,0,0,.82)';
+  p.fillRect(384 * (.5 - 1.1 / 3) - 1000, 320 * (.5 - .86 / 2.5), 384 * 2.2 / 3, 320 * 1.72 / 2.5);
+  return new THREE.CanvasTexture(c);
 }
 
 /* Printed card stands in until the artwork arrives, or if it never does. */

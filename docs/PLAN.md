@@ -22,13 +22,15 @@ Work happens on `develop/listening-room`. `main` is the live site and changes on
 | --- | --- | --- |
 | 1. Foundation | Modules, reversible motion, persistent playback, separate volumes, fallback, tests | Built |
 | 2. Visual realism | Turntable remodelled. Shelves, camera and layout unchanged | Turntable approved |
-| 3. Atmospheres and objects | Selector, slow cross-fades, rain and daylight in the room, ambience, working lamp and speakers | Built, waiting for Amanda's interactive review |
+| 3. Atmospheres and objects | Selector, slow cross-fades, rain and daylight in the room, ambience, working lamp and speakers | Visual direction approved. Small refinements waiting for review |
+| 3b. Independent music and speed | No Spotify player, public domain house records, visitors' own files, faster opening | Built, waiting for Amanda's review |
 | 4. Listening | Moods, favourites, recently played, surprise, notes, light queue | Not started |
 | 5. Final checks | Real phones, Safari, a real graphics card, final performance pass | Not started |
 
 ## Decisions for Amanda
 
-1. Do the atmospheres, speakers and lamp feel right when used, not only in screenshots?
-2. Play the twelve records through Spotify, as [`MUSIC.md`](MUSIC.md) recommends?
-3. Does the coffee cup stay?
-4. Later, after the review: Amanda's picks and moods. The record crate and clock are on hold.
+1. Do the house records suit the room? They are live big bands, and louder than a trio.
+2. Delete the unused commercial files from the development branch, and then from the live site?
+3. What should happen to the copies in the repository's history?
+4. Sleeves drawn for this project, or album artwork? [`MUSIC.md`](MUSIC.md) compares them.
+5. Later: Amanda's picks and moods. The record crate and clock are on hold.

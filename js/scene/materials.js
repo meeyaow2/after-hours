@@ -3,6 +3,22 @@ import { RGBELoader } from '../../vendor/RGBELoader.js';
 
 const asset = path => new URL(`../../assets/${path}`, import.meta.url).href;
 
+/* Each distinct set of texture slots makes the graphics card build another
+   program, and building them was most of the opening wait. Materials without a
+   texture get this white pixel instead, so they can all share one. */
+export const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+blank.needsUpdate = true;
+export const standard = options => new THREE.MeshStandardMaterial({ map: blank, roughnessMap: blank, emissiveMap: blank, ...options });
+export const matt = options => new THREE.MeshLambertMaterial({ map: blank, ...options });
+
+/* The same surface seen from its other side. */
+export function inward(geometry) {
+  const g = geometry.clone(), { index, attributes: { normal } } = g;
+  for (let i = 0; i < index.count; i += 3) { const a = index.getX(i); index.setX(i, index.getX(i + 2)); index.setX(i + 2, a); }
+  for (let i = 0; i < normal.count; i++) normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
+  return g;
+}
+
 function seeded(seed) {
   let n = seed;
   return () => (n = (n * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -94,14 +110,14 @@ function wear(seed, base, marks) {
 export function createMaterials() {
   const loader = new THREE.TextureLoader();
   const wood = (name, srgb) => {
-    const t = loader.load(asset(`textures/walnut-${name}.jpg`), () => dispatchEvent(new Event('afterhours:invalidate')));
+    const t = loader.load(asset(`textures/walnut-${name}.webp`), () => dispatchEvent(new Event('afterhours:invalidate')));
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.MirroredRepeatWrapping;
     t.anisotropy = 8;
     return t;
   };
-  const std = options => new THREE.MeshStandardMaterial(options);
+  const std = standard;
   const phys = options => new THREE.MeshPhysicalMaterial(options);
 
   const brushColor = canvasTexture(1024, 512, brushed(11, 226, 34), { srgb: true, repeat: [0.5, 1] });
@@ -129,7 +145,7 @@ export function createMaterials() {
     }),
     // Lathe-turned parts use polar UVs, so the same trick gives radial glints.
     turned: phys({
-      color: 0x9c9993, roughnessMap: turnedRough, roughness: 0.6, metalness: 1,
+      color: 0x9c9993, map: blank, roughnessMap: turnedRough, roughness: 0.6, metalness: 1,
       anisotropy: 0.7, anisotropyRotation: Math.PI / 2,
     }),
     cast: std({ color: 0xa9a8a3, roughness: 0.46, metalness: 1 }),
@@ -150,12 +166,14 @@ export function createMaterials() {
   };
   m.speakerWood = std({ color: 0x8d7a6c, map: m.walnut.map, roughnessMap: m.walnut.roughnessMap, roughness: 0.85 });
   m.baffle = std({ color: 0x1c1a18, roughness: 0.72 });
-  m.paperCone = std({ color: 0x4a4038, roughness: 0.92, side: THREE.DoubleSide });
+  m.paperCone = std({ color: 0x4a4038, roughness: 0.92 });
   m.dustCap = std({ color: 0x39322c, roughness: 0.5 });
   m.brass = std({ color: 0x9c7a45, roughness: 0.34, metalness: 1 });
   m.cabinet = std({ color: 0x5a4a40, map: m.walnut.map, roughness: 0.66 });
-  // The turntable, speakers and lamp fittings reflect the HDRI. The shelves keep their own lighting.
-  m.reflective = Object.values(m).filter(x => x !== m.cabinet);
+  m.cabinet.userData.reflect = .3;
+  m.vinyl.userData.reflect = .42;
+  // Everything here reflects the HDRI. userData.reflect says how strongly.
+  m.reflective = Object.values(m);
   return m;
 }
 
@@ -195,7 +213,7 @@ export async function createEnvironment(renderer, materials) {
       target = next;
     },
     setIntensity(value) {
-      for (const material of materials.reflective) material.envMapIntensity = value * (material === materials.vinyl ? 0.42 : 1);
+      for (const material of materials.reflective) material.envMapIntensity = value * (material.userData.reflect ?? 1);
     },
   };
 }

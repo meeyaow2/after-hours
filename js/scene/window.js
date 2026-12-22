@@ -49,7 +49,14 @@ const PAINT = {
     sky([0, '#76858f'], [.45, '#5b6b78'], [1, '#27323c']);
     for (let i = 0; i < 9; i++) { p.fillStyle = `rgba(34,45,55,${.25 + r() * .3})`; p.fillRect(r() * 128 - 10, 74 + r() * 50, 14 + r() * 22, 130); }
     for (let i = 0; i < 20; i++) blob(r() * 128, 60 + r() * 130, 16 + r() * 22, '58,72,84', .4);
-    for (let i = 0; i < 9; i++) bokeh(r() * 128, 104 + r() * 74, 3 + r() * 5, i % 3 ? '244,196,132' : '186,208,220', .28 + r() * .3);
+    // Windows across the street, then one street lamp, its halo in the wet air
+    // and its light lying along the road.
+    p.fillStyle = 'rgba(250,206,146,.34)';
+    for (const [x, y] of [[14, 92], [21, 92], [14, 104], [106, 84], [113, 96], [106, 108]]) p.fillRect(x, y, 4, 6);
+    blob(74, 84, 58, '246,190,122', .34); blob(74, 84, 20, '255,214,154', .6); bokeh(74, 84, 5, '255,232,190', .95);
+    p.fillStyle = 'rgba(20,27,33,.75)'; p.fillRect(73, 88, 1.6, 84);
+    for (let i = 0; i < 26; i++) { const y = 160 + i * 1.3, w = 3 + r() * 13; p.fillStyle = `rgba(250,200,136,${.05 + r() * .14})`; p.fillRect(74 - w / 2 + (r() - .5) * 5, y, w, 1); }
+    for (let i = 0; i < 8; i++) bokeh(r() * 128, 126 + r() * 40, 2.5 + r() * 4, i % 3 ? '244,186,118' : '186,208,220', .22 + r() * .26);
   },
   midnight({ p, sky, blob, bokeh }) {
     const r = seeded(21);
@@ -103,9 +110,19 @@ vec3 runners(vec2 uv, float columns) {
   float m = max(head, track) * on;
   return vec3(vec2(dx, dy) / .15 * m, m);
 }
+// Rain falling outside, seen only where a light catches it.
+float falling(vec2 uv, float across, float speed) {
+  uv.x += uv.y * .05;
+  float col = floor(uv.x * across), a = hash(vec2(col, 5.1));
+  float y = fract(uv.y * (1.1 + a) + time * speed * (.8 + a * .4) + a * 7.);
+  float x = abs(fract(uv.x * across) - .5);
+  return smoothstep(.16, .0, x) * smoothstep(0., .03, y) * smoothstep(.17, .03, y) * step(.35, hash(vec2(col, floor(uv.y * (1.1 + a) + time * speed * (.8 + a * .4) + a * 7.))));
+}
 void main() {
   vec3 color = look(vUv);
   if (rain > .01) {
+    float lit = smoothstep(.10, .55, dot(color, vec3(.33)));
+    color += (falling(vUv, 46., 1.5) * .10 + falling(vUv + .31, 78., 1.1) * .06) * (.35 + 1.6 * lit) * vec3(1., .95, .88) * rain;
     vec3 d = beads(vUv, 15.) + beads(vUv + .37, 27.) * .8;
     vec3 e = runners(vUv, 7.);
     vec2 slope = d.xy + e.xy;

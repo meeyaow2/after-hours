@@ -13,6 +13,16 @@
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="modulepreload" href="vendor/three.module.min.js">
 <link rel="modulepreload" href="js/scene/index.js">
+<link rel="modulepreload" href="js/scene/room.js">
+<link rel="modulepreload" href="js/scene/materials.js">
+<link rel="modulepreload" href="js/scene/turntable.js">
+<link rel="modulepreload" href="js/scene/objects.js">
+<link rel="modulepreload" href="js/scene/window.js">
+<link rel="modulepreload" href="js/scene/choreography.js">
+<link rel="modulepreload" href="vendor/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="vendor/RGBELoader.js">
+<link rel="preload" href="assets/hdri/apartment.hdr" as="fetch" crossorigin>
+<link rel="preload" href="assets/hdri/hall.hdr" as="fetch" crossorigin>
 </head>
 <body>
 <main class="game" id="game" data-view="shelves">
@@ -50,6 +60,7 @@
   <section class="player" id="player" aria-label="Turntable" hidden>
     <div class="player-head">
       <div>
+        <p class="kind" id="kind"></p>
         <h2 id="song" tabindex="-1"></h2>
         <p id="artist"></p>
       </div>
@@ -69,10 +80,18 @@
       <input id="masterVolume" type="range" min="0" max="100" aria-label="Record volume">
       <output id="volumeValue" for="masterVolume"></output>
     </div>
-    <div id="spotifyMount"></div>
+    <div class="sleeve-note">
+      <p id="sleeveText"></p>
+      <div class="sleeve-actions">
+        <button class="link" id="addCopy" type="button"></button>
+        <button class="link" id="removeCopy" type="button">Remove</button>
+        <a class="link" id="listen" target="_blank" rel="noopener noreferrer">Listen on Spotify<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 5h4v4M15 5l-6 6"/></svg></a>
+      </div>
+      <p class="note" id="copyNote" role="status"></p>
+      <input id="copyFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" aria-label="Your own copy of the song" tabindex="-1" hidden>
+    </div>
     <div class="player-foot">
       <button class="link" id="back" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"/></svg>Back to the shelves</button>
-      <a class="link" id="spotifyOpen" target="_blank" rel="noopener noreferrer">Open in Spotify</a>
     </div>
   </section>
 
@@ -121,9 +140,8 @@
       <p class="note" id="ambienceName"></p>
       <label class="field"><span class="sr-only">Room sound </span>Volume <input id="ambienceVolume" type="range" min="0" max="100"></label>
     </div>
-    <p class="note" id="ambienceNote" hidden>Jazz and room sound wait while Spotify plays.</p>
     <p class="note" id="volumeNote" hidden>This device sets record and jazz volume with its own buttons.</p>
-    <p class="note">Jazz by Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+    <p class="note">Jazz and house records: <a href="https://freemusicarchive.org/music/US_Army_Blues/Live_At_Blues_Alley" target="_blank" rel="noopener">U.S. Army Blues</a> and the U.S. Air Force's <a href="https://commons.wikimedia.org/wiki/Category:The_Airmen_of_Note" target="_blank" rel="noopener">Airmen of Note</a>. Public domain recordings, used without their endorsement.</p>
   </section>
 
   <p class="sr-only" id="live" role="status" aria-live="polite"></p>

@@ -1,16 +1,13 @@
 import { test as base, expect } from '@playwright/test';
 export { expect };
 
-/* Every test runs offline and fails on any uncaught page error. The jazz is
-   answered with a local file, so nothing depends on another website. */
+/* Every test runs offline and fails on any uncaught page error. The site hosts
+   all the music it plays, so nothing depends on another website. */
 export const test = base.extend({
   page: async ({ page }, use) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.route(url => url.hostname !== '127.0.0.1', route =>
-      (route.request().url().includes('incompetech.com')
-        ? route.fulfill({ path: 'assets/audio/no-guidance-is-it-a-crime.mp3', contentType: 'audio/mpeg' })
-        : route.abort()));
+    await page.route(url => url.hostname !== '127.0.0.1', route => route.abort());
     await use(page);
     expect(errors).toEqual([]);
   },
@@ -23,6 +20,16 @@ export async function open(page, query = '') {
 export const record = (page, i) => page.locator(`.sleeve[data-record="${i}"]`);
 export const seated = page => expect.poll(() => page.evaluate(() => afterHours.room.seated())).toBe(true);
 export const status = page => page.evaluate(() => afterHours.player.status);
+
+/* A short, quiet tone, standing in for a visitor's own music file. */
+export function tone(name, seconds = 3) {
+  const rate = 8000, n = rate * seconds, b = Buffer.alloc(44 + n * 2);
+  b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28);
+  b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(900 * Math.sin(i / rate * 440 * 2 * Math.PI)), 44 + i * 2);
+  return { name, mimeType: 'audio/wav', buffer: b };
+}
 
 /* Stops the live loop so a test can step time by hand, frame by frame. */
 export const takeOverClock = page => page.evaluate(() => new Promise(done => {

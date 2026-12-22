@@ -6,9 +6,10 @@ After Hours is an interactive, first-person listening room. Instead of choosing 
 
 ## Principles
 
-- **Physical first.** A sleeve comes off the shelf, the disc leaves the sleeve, and the disc lands on the spindle. The label always matches the cover.
+- **Physical first.** A sleeve comes off the shelf, the disc leaves the sleeve, and the disc lands on the spindle. The label always matches what is in the grooves.
 - **Nothing snaps.** A record's whole journey depends on one number, so turning back halfway runs the same path in reverse.
-- **The machine tells the truth.** The platter turns and the needle drops only while a song is really playing. The arm moves inwards with the song. With Spotify, it waits for Spotify's player to report that a song is playing. If that report isn't available, the page says so and the turntable stays still.
+- **The machine tells the truth.** The platter turns and the needle drops only while a song is really playing. The arm moves inwards with the song. If the music can't load, the page says so and the turntable stays still.
+- **Say what is playing.** The site doesn't hold the songs on its sleeves. The player names the house record that is really playing and says so plainly. The album's label appears on the disc only for a visitor's own copy.
 - **Leave without stopping.** Going back to the shelves keeps the music on. Only Stop, or another record, ends it.
 - **No surprises.** Nothing plays until someone presses play. Room sound is off until asked for.
 
@@ -49,6 +50,14 @@ Each one changes where the light comes from, not only its colour. No filter is l
 - There is no bloom, glow or painted-on shading.
 - START and STOP on the deck work, as do the buttons in the player.
 
+## Opening quickly
+
+- The flat room opens first, within about a second, and works at once. The 3D room is built behind it and takes over with the same record, needle position and music.
+- Covers, room and shaders load side by side. Materials share shader programs, because building each one was the slowest part of opening.
+- Rain, steam and a turning record redraw only their own part of the picture.
+- Each light redraws its shadows only when something it lights has moved, one light at a time.
+- A slow device draws a moving room with fewer pixels, then sharpens it at rest. The turntable is never softened; it turns at half the frame rate instead.
+
 ## Accessibility
 
 - Every sleeve is a real button laid over its 3D counterpart, so a keyboard or screen reader uses the same room. Arrow keys move along the shelves, Enter takes a record, Escape returns and Space plays or pauses.
@@ -59,7 +68,7 @@ Each one changes where the light comes from, not only its colour. No filter is l
 
 ## Limits
 
-- Spotify's player can't be turned down from this page, and jazz and room sound step aside while it plays. See [`docs/MUSIC.md`](docs/MUSIC.md).
+- See [`docs/MUSIC.md`](docs/MUSIC.md) for what is and isn't settled about music and artwork.
 - Rain and steam stop on a device that can't draw them smoothly.
 - iPhones ignore volume set by a web page, so the page points to the phone's own buttons.
 
