@@ -138,6 +138,7 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   await expect(page.locator('#sleeveText')).toHaveText('Playing from your file, my easy on me.wav.');
   await expect(page.locator('#copyNote')).toHaveText(/^Added/);
   const kept = (await page.locator('#copyNote').textContent()).includes('stays on this device');
+  console.log(`own file: ${kept ? 'stored for next time' : 'this visit only, storage refused'}`);
   await page.locator('#start').click();
   await expect.poll(() => status(page)).toBe('playing');
   expect(await page.evaluate(() => afterHours.player.audio.src)).toMatch(/^blob:/);
@@ -244,6 +245,7 @@ for (const [width, height] of [[320, 640], [375, 667], [390, 844], [430, 932], [
     await record(page, 11).click();
     await seated(page);
     await check('turntable');
+    if (width === 320) console.log(`player text at 320px: ${await page.evaluate(() => document.querySelector('.player').scrollHeight)}px`);
     await page.locator('#back').click();
     await check('shelves with a record loaded');
     await page.locator('#soundToggle').click();
@@ -253,6 +255,28 @@ for (const [width, height] of [[320, 640], [375, 667], [390, 844], [430, 932], [
     await expect(page.locator('#roomPanel')).toBeInViewport({ ratio: 0.99 });
   });
 }
+
+test('longer text in the phone player scrolls, and never slides under the buttons', async ({ page }) => {
+  await page.route('**/*.woff2', r => r.abort());                       // wider stand-in fonts too
+  await page.setViewportSize({ width: 320, height: 640 });
+  await open(page, FLAT);
+  await record(page, 11).click();
+  await seated(page);
+  console.log(`player text at 320px, stand-in fonts: ${await page.evaluate(() => document.querySelector('.player').scrollHeight)}px`);
+  await page.evaluate(() => { document.getElementById('sleeveText').textContent += ' One more line of words, and then another line of words after it.'; });
+  for (const id of ['addCopy', 'soundToggle', 'roomToggle', 'back']) {
+    await page.locator(`#${id}`).scrollIntoViewIfNeeded();
+    expect(await page.evaluate(id => {
+      const b = document.getElementById(id).getBoundingClientRect();
+      return [.1, .5, .9].every(y => document.elementFromPoint(b.x + b.width / 2, b.y + b.height * y)?.closest(`#${id}`));
+    }, id), `${id} can be pressed`).toBe(true);
+  }
+  const [player, dock] = await page.evaluate(() => {
+    const p = document.querySelector('.player'), edge = parseFloat(getComputedStyle(p).borderBottomWidth);
+    return [p.getBoundingClientRect().bottom - edge, document.getElementById('soundToggle').getBoundingClientRect().top];
+  });
+  expect(player, 'text stops above the buttons').toBeLessThanOrEqual(dock);
+});
 
 test('the atmosphere is chosen by keyboard, remembered, and keeps its own lamp', async ({ page }) => {
   await open(page, FLAT);
