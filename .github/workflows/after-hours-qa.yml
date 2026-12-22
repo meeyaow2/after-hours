@@ -16,7 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, name: Chromium room }
+          - { browser: chromium, name: Chromium interface, args: interface }
+          # The 3D room is drawn in software here, so its tests run one at a time.
+          - { browser: chromium, name: Chromium room 1, args: scene --shard=1/3 --workers=1 }
+          - { browser: chromium, name: Chromium room 2, args: scene --shard=2/3 --workers=1 }
+          - { browser: chromium, name: Chromium room 3, args: scene --shard=3/3 --workers=1 }
           - { browser: firefox, name: Firefox interface }
           - { browser: webkit, name: WebKit interface }
     name: ${{ matrix.name }}
@@ -36,11 +40,11 @@ jobs:
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=silent
           pactl set-default-sink silent
-      - run: npx playwright test --project=${{ matrix.browser }}
+      - run: npx playwright test --project=${{ matrix.browser }} ${{ matrix.args }}
       - name: Upload failure details
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: results-${{ matrix.browser }}
+          name: results ${{ matrix.name }}
           path: test-results/
           if-no-files-found: ignore
