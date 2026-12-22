@@ -34,7 +34,7 @@ Visitors adding their own files need no licence from the site, because the site 
 
 ## Public preview
 
-`node tools/make-preview.mjs <new folder>` builds a copy of this branch without the twelve songs or the album covers. It is online at https://meeyaow2.github.io/after-hours/preview/, from the `preview/` folder on `main` (commit `e7d2e13`), beside the unchanged live site. It doesn't follow this branch by itself: GitHub Pages publishes `main` only, so each update is a commit to `main` and needs Amanda's approval.
+`node tools/make-preview.mjs <new folder>` builds a copy of this branch, file for file, without the twelve songs. It shows the album covers as this branch does, through links to Apple's server, at Amanda's request. They still need permission (item 4). It is online at https://meeyaow2.github.io/after-hours/preview/, from the `preview/` folder on `main`, beside the unchanged live site. It doesn't follow this branch by itself: GitHub Pages publishes `main` only, so each update is a commit to `main` and needs Amanda's approval.
 
 ## Launch steps
 
