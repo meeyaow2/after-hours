@@ -187,11 +187,11 @@ input[type=range]:disabled{opacity:.45;cursor:default}
   .now{flex:1}
   [data-view=shelves] .dock::before{content:"";position:absolute;z-index:-1;inset:-34px -12px -20px;background:linear-gradient(#0000,var(--ground) 42%)}
   .hint{left:118px;right:0;color:var(--text);text-shadow:var(--halo);transform:none;white-space:normal;line-height:1.3}
-  .player{left:0;right:0;bottom:0;width:auto;max-height:62dvh;border-width:1px 0 0;border-radius:10px 10px 0 0;padding:16px 18px max(76px,calc(66px + env(safe-area-inset-bottom)))}
+  .player{left:0;right:0;bottom:0;width:auto;max-height:max(62dvh,calc(100dvh - 228px));border:solid var(--panel);border-width:0 0 max(72px,calc(62px + env(safe-area-inset-bottom)));box-shadow:0 -1px var(--line);border-radius:10px 10px 0 0;padding:16px 18px 4px}
+  /* The deep bottom border keeps the text, however long, clear of the dock */
   .player h2{font-size:26px}
   .player-status{margin-top:6px}
   .player{padding-top:12px}.sleeve-note{padding-top:10px}
-  .player::after{content:"";position:fixed;left:0;right:0;bottom:0;height:72px;background:linear-gradient(#0000,var(--panel) 14%)}
   .player-foot{position:fixed;z-index:1;right:12px;bottom:max(14px,env(safe-area-inset-bottom));padding:0;border:0}
 }
 @media(max-width:699px){.game:has(.player:not([hidden])) .dock{justify-content:flex-start}}

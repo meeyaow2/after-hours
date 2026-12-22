@@ -7,7 +7,8 @@ export const test = base.extend({
   page: async ({ page }, use) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.route(url => url.hostname !== '127.0.0.1', route => route.abort());
+    // Web addresses only: WebKit would also block blob: files, which are on the device.
+    await page.route(url => /^https?:$/.test(url.protocol) && url.hostname !== '127.0.0.1', route => route.abort());
     await use(page);
     expect(errors).toEqual([]);
   },

@@ -132,43 +132,14 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   const sent = [];
   page.on('request', r => sent.push(`${r.method()} ${r.url()}`));
   await page.locator('#copyFile').setInputFiles(tone('my easy on me.wav'));
-  // Ask the browser itself, without this site's code. GitHub's Linux build of WebKit
-  // may have no decoder, and then the right answer is a clear refusal.
-  const native = await page.evaluate(data => new Promise(done => {
-    const audio = new Audio();
-    audio.onloadedmetadata = () => done('plays');
-    audio.onerror = () => done(`error ${audio.error?.code}: ${audio.error?.message}`);
-    audio.src = data;
-  }), `data:audio/wav;base64,${tone('x.wav').buffer.toString('base64')}`);
-  console.log(`this browser and a plain WAV file: ${native}`);
-  console.log('ways in: ' + JSON.stringify(await page.evaluate(async data => {
-    const bytes = await (await fetch(data)).arrayBuffer();
-    const go = (src, load) => new Promise(done => {
-      const audio = new Audio(); audio.preload = 'metadata';
-      const t = setTimeout(done, 5000, 'silent');
-      audio.onloadedmetadata = () => { clearTimeout(t); done('plays ' + audio.duration); };
-      audio.onerror = () => { clearTimeout(t); done(`error ${audio.error?.code} ${audio.error?.message}`); };
-      audio.src = src; if (load) audio.load();
-    });
-    const url = (type, F = Blob) => URL.createObjectURL(F === File ? new File([bytes], 'a.wav', { type }) : new Blob([bytes], { type }));
-    return { dataLoad: await go(data, true), wav: await go(url('audio/wav')), xwav: await go(url('audio/x-wav')), none: await go(url('')), file: await go(url('audio/wav', File)), fileLoad: await go(url('audio/wav', File), true),
-      types: ['audio/wav', 'audio/mpeg', 'audio/mp4'].map(t => new Audio().canPlayType(t)) };
-  }, `data:audio/wav;base64,${tone('x.wav').buffer.toString('base64')}`)));
-  if (native !== 'plays') {
-    await expect(page.locator('#copyNote')).toHaveText("This browser can't play my easy on me.wav. Try an MP3, M4A or WAV file.");
-    await expect(page.locator('#kind')).toHaveText('House record');
-    return;
-  }
   await expect(page.locator('#copyNote')).toHaveText(/^Added/);
   await expect(page.locator('#kind')).toHaveText('Your copy');
   await expect(page.locator('#song')).toHaveText('Easy On Me');
   await expect(page.locator('#sleeveText')).toHaveText('Playing from your file, my easy on me.wav.');
   await expect(page.locator('#copyNote')).toHaveText(/^Added/);
   const kept = (await page.locator('#copyNote').textContent()).includes('stays on this device');
-  if (await audible(page)) {
-    await page.locator('#start').click();
-    await expect.poll(() => status(page)).toBe('playing');
-  }
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('playing');
   expect(await page.evaluate(() => afterHours.player.audio.src)).toMatch(/^blob:/);
   expect(sent.filter(r => !/^GET blob:/.test(r))).toEqual([]);
   await page.locator('#back').click();
