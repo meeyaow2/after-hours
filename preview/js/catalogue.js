@@ -99,6 +99,7 @@ export const MUSIC = [
 ];
 
 /* A name for each record that survives any reordering of the shelves. */
+/* Visitors' files are stored under this, so changing an artist or song here loses them. */
 export const recordId = ({ artist, song }) => `${artist} / ${song}`;
 
 /* The record a song title or file name belongs to, or -1. */

@@ -207,11 +207,15 @@ function followJazz() {
 /* ---------- The visitor's own copies ----------
    One at a time in the player, or many at once under My music in the Sound menu. */
 const STAYS = { kept: 'stays on this device', visit: 'lasts for this visit, because this browser won\'t store it' };
+/* Asks the browser not to clear the files when it runs short of space. */
+const protect = () => navigator.storage?.persist?.().catch(() => {});
 async function addCopy(file) {
   const i = loaded, { song } = RECORDS[i], tell = text => { if (loaded === i) $('copyNote').textContent = text; };
   tell('Opening your file…');
   if (!await library.canPlay(file)) { tell(`This browser can't play ${file.name}. Try an MP3, M4A or WAV file.`); return; }
-  tell(`Added. It ${STAYS[await library.add(recordId(RECORDS[i]), file)]}.`);
+  const kept = await library.add(recordId(RECORDS[i]), file);
+  if (kept === 'kept') protect();
+  tell(`Added. It ${STAYS[kept]}.`);
   announce(`Your copy of ${song} is ready to play.`);
   musicChanged(true);
 }
@@ -245,7 +249,7 @@ async function importMusic(files) {
     musicChanged(true);
   }
   importing = false;
-  if (placed + loose && !visit) navigator.storage?.persist?.().catch(() => {});   // ask the browser not to clear them
+  if (placed + loose && !visit) protect();
   $('musicNote').textContent = [
     placed && `${placed} matched.`,
     loose && `${loose} ${loose === 1 ? 'needs' : 'need'} a record. Choose below.`,

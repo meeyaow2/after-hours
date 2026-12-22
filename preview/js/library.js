@@ -1,7 +1,7 @@
 /* The visitor's own music files. They are kept in this browser's storage
    (IndexedDB) and played from there. Nothing here makes a network request, so
    a file never leaves the device. */
-const DB = 'afterhours-own', STORE = 'copies';
+const DB = 'afterhours-own', STORE = 'copies';          // never rename: visitors' files are kept under these
 const wait = request => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
   request.onerror = request.onblocked = () => reject(request.error || new Error('Storage is busy'));
@@ -87,7 +87,12 @@ export function createLibrary() {
         // Some browsers never answer when storage is off, so don't wait for ever.
         // The bytes, not the file itself, which Safari's private windows refuse.
         const data = await file.arrayBuffer(), copy = { name: file.name, type: file.type, data };
-        const saving = store('readwrite').then(files => wait(files.put(copy, id)));
+        // Kept means committed: a full disk is only reported at the very end.
+        const saving = store('readwrite').then(files => new Promise((resolve, reject) => {
+          files.put(copy, id);
+          files.transaction.oncomplete = resolve;
+          files.transaction.onabort = () => reject(files.transaction.error || new Error('Not stored'));
+        }));
         await Promise.race([saving, new Promise((_, reject) => setTimeout(reject, 5000, new Error('Storage did not answer')))]);
         return 'kept';
       } catch { return 'visit'; }
