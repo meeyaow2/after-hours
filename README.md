@@ -35,7 +35,7 @@ npx playwright install chromium firefox webkit
 npm test
 ```
 
-- `tests/scene.spec.mjs` covers the 3D room: shelf layout, picking every record, labels, motion, swaps, the tonearm, atmospheres, the lamp, partial redraws, the handover from the flat room, and lost graphics.
+- `tests/scene.spec.mjs` covers the 3D room: shelf layout, picking every record, labels, motion, swaps, the tonearm, atmospheres, the lamp, partial redraws, the opening still and its handover, and lost graphics.
 - `tests/interface.spec.mjs` covers everything around it: playback, naming the music that is really playing, visitors' own files, sound, atmosphere choice, keyboard, Quiet mode, layout from 320 to 1920 pixels, the flat room and accessibility rules.
 
 Tests run on every push except to `main`, and on pull requests. Firefox and WebKit run the interface tests only.
@@ -59,7 +59,9 @@ Tests run on every push except to `main`, and on pull requests. Firefox and WebK
 | `js/scene/atmospheres.js` | The four atmospheres: every light, colour and level. |
 | `js/scene/materials.js` | Walnut, brushed metal and vinyl. |
 | `js/flat.js` | The flat room, with the same interface as the 3D one. It opens first while the 3D room gets ready. |
+| `js/still.js`, `assets/stills/` | The picture of the room shown while the 3D one is being built. |
 | `tools/make-walnut.py` | Generates the walnut textures. |
+| `tools/make-stills.mjs` | Takes the pictures in `assets/stills/`. **Run it again after changing how the room looks.** |
 
 Design decisions are in [`DESIGN_NOTES.md`](DESIGN_NOTES.md). The audit and phased plan are in [`docs/PLAN.md`](docs/PLAN.md). Sources and licences are in [`docs/CREDITS.md`](docs/CREDITS.md).
 

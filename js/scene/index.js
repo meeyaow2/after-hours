@@ -488,7 +488,8 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
   const loader = new THREE.TextureLoader().setCrossOrigin('anonymous');
   return {
     kind: '3d',
-    setCover(i, url) {
+    /* Resolves once the cover is in place, or has failed to load. */
+    setCover: (i, url) => new Promise(done => {
       loader.load(url, texture => {
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.anisotropy = maxAnisotropy;
@@ -496,8 +497,9 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
         covers[i] = sleeves[i].material[4].map = texture;
         for (const d of discs) if (d.index === i) setLabel(d, i);
         invalidate();
-      }, undefined, () => {});
-    },
+        done();
+      }, undefined, done);
+    }),
     /* Picks up where the flat room was: this record is already on the platter. */
     restore(i) {
       restoring = true;

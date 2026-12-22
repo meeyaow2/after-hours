@@ -34,6 +34,7 @@ h2:focus{outline:none}
 
 .game{position:relative;width:100%;height:100dvh;overflow:hidden;isolation:isolate}
 #world3d{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:0;touch-action:manipulation;transition:opacity .7s}
+#world3d.at-once{transition:none}
 html:not(.three-ready) #world3d{opacity:0;pointer-events:none}
 
 /* Masthead */

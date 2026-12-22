@@ -52,7 +52,8 @@ Each one changes where the light comes from, not only its colour. No filter is l
 
 ## Opening quickly
 
-- The flat room opens first, within about a second, and works at once. The 3D room is built behind it and takes over with the same record, needle position and music.
+- The page opens on a still of the 3D room, and its records work at once. The covers are laid over blank sleeves in the still, so the picture matches the finished room. The 3D room takes over when it is ready, with the same record and music.
+- A record taken before then plays on the simpler, face-on turntable that visitors without WebGL get.
 - Covers, room and shaders load side by side. Materials share shader programs, because building each one was the slowest part of opening.
 - Rain, steam and a turning record redraw only their own part of the picture.
 - Each light redraws its shadows only when something it lights has moved, one light at a time.

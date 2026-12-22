@@ -16,16 +16,18 @@ function store(mode) {
   return opening.then(db => db.transaction(STORE, mode).objectStore(STORE));
 }
 
-/* Can this browser play it? Asking the audio element is the only honest test. */
+/* Can this browser play it? Only a clear no counts: a phone saving power may not
+   answer until someone presses play. */
 function playable(url) {
   return new Promise(resolve => {
     const probe = new Audio();
     const finish = ok => { clearTimeout(timer); probe.onloadedmetadata = probe.onerror = null; probe.removeAttribute('src'); resolve(ok); };
-    const timer = setTimeout(finish, 8000, false);
+    const timer = setTimeout(finish, 3000, true);
     probe.preload = 'metadata';
     probe.onloadedmetadata = () => finish(true);
     probe.onerror = () => finish(false);
     probe.src = url;
+    probe.load();
   });
 }
 

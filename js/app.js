@@ -2,6 +2,7 @@ import { RECORDS, MUSIC, recordId } from './catalogue.js';
 import { settings, save } from './settings.js';
 import { createRecordPlayer, createJazz, volumeIsAdjustable } from './playback.js';
 import { createFlatRoom } from './flat.js';
+import { stillFits, sleeveSpots } from './still.js';
 import { loadCovers } from './covers.js';
 import { createAmbience } from './ambience.js';
 import { createLibrary } from './library.js';
@@ -59,9 +60,10 @@ function marquee(i) {
   $('marqueeText').textContent = typeof i === 'string' ? i : i >= 0 ? `${RECORDS[i].song}, ${RECORDS[i].artist}` : greeted ? '' : WELCOME;
 }
 
+const waiting = () => document.documentElement.classList.contains('waiting');
 function placeButtons() {
-  if (room?.kind !== '3d') return;
-  room.sleeveRects().forEach((r, i) => {
+  if (room?.kind !== '3d' && !waiting()) return;
+  (waiting() ? sleeveSpots(innerWidth, innerHeight) : room.sleeveRects()).forEach((r, i) => {
     const style = buttons[i].style;
     style.setProperty('--x', `${r.x}px`); style.setProperty('--y', `${r.y}px`);
     style.setProperty('--w', `${r.w}px`); style.setProperty('--h', `${r.h}px`);
@@ -406,8 +408,9 @@ addEventListener('keydown', event => {
 });
 
 /* ---------- Opening the room ----------
-   The flat room opens first and works at once. The 3D room is built behind it
-   and takes over when it is ready, with whatever is on the turntable. */
+   The flat room opens first and works at once, behind a still of the 3D room on
+   wide screens. The 3D room is built behind it and takes over when it is ready,
+   with whatever is on the turntable. */
 const VEIL = 900;                 // a quick device shows the 3D room straight away
 const shared = {
   host: game, before: $('marquee'), records: RECORDS,
@@ -424,6 +427,9 @@ function enter(next) {
   const seated = room ? room.seated() : false;
   room?.leave?.();
   room = next;
+  // The still matches the 3D shelves, so there is nothing to fade between.
+  document.getElementById('world3d')?.classList.toggle('at-once', waiting() && view === 'shelves');
+  document.documentElement.classList.remove('waiting');
   document.documentElement.classList.toggle('three-ready', room.kind === '3d');
   room.setOwnCopies(hasCopy);
   room.setView(view);
@@ -448,8 +454,17 @@ async function open() {
   renderSound();
   marquee(-1);
   window.afterHours = { get room() { return room; }, player, jazz, ambience, library, get atmosphere() { return atmosphere; }, get loaded() { return loaded; } };
+  const showStill = () => {
+    if (room.kind === '3d') return;
+    document.documentElement.classList.toggle('waiting', stillFits(innerWidth, innerHeight));
+    placeButtons();
+  };
   const lift = () => { game.classList.add('is-open'); setTimeout(() => $('startupVeil')?.remove(), 900); };
   const flat = params.get('view') === 'flat';
+  if (!flat && params.get('still') !== 'off') {
+    showStill();
+    addEventListener('resize', () => { if (waiting()) showStill(); });
+  }
   const timer = setTimeout(lift, flat ? 0 : Math.max(0, VEIL - performance.now()));
   library.open().then(() => { room.setOwnCopies(hasCopy); render(); });
   if (params.get('covers') !== 'own') loadCovers(RECORDS, setCover);
@@ -463,10 +478,13 @@ async function open() {
       await settled();
       if (built[0] !== atmosphere) scene.setAtmosphere(atmosphere, { immediate: true });
       if (built[1] !== lampIsOn()) scene.setLamp(lampIsOn(), { immediate: true });
-      shown.forEach((url, i) => scene.setCover(i, url));
+      const sent = [...shown], covers = Promise.all(sent.map((url, i) => url && scene.setCover(i, url)));
+      await Promise.race([covers, new Promise(done => setTimeout(done, 1500))]);
       enter(scene);
+      shown.forEach((url, i) => { if (url !== sent[i]) scene.setCover(i, url); });   // arrived meanwhile
     } catch (error) {
       console.info('After Hours is using its flat room:', error.message);
+      document.documentElement.classList.remove('waiting');
       document.getElementById('world3d')?.remove();
     }
   }

@@ -45,6 +45,19 @@ test("the album's own label appears only on the visitor's own copy", async ({ pa
   expect(await album()).toBe(false);
 });
 
+for (const [width, height] of [[1440, 900], [900, 1100]]) {
+  test(`the opening still lines up with the 3D room at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveClass(/waiting/);
+    const at = () => page.evaluate(() => [...document.querySelectorAll('.sleeve')].map(b => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; }));
+    const still = await at();
+    await expect(page.locator('#game')).toHaveClass(/scene-settled/, { timeout: 45_000 });
+    await expect(page.locator('html')).not.toHaveClass(/waiting/);
+    (await at()).forEach((r, i) => r.forEach((v, n) => expect(Math.abs(v - still[i][n]), `sleeve ${i}`).toBeLessThan(1.5)));
+  });
+}
+
 test('the shelves work before the 3D room is ready, and music carries on into it', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#game')).toHaveClass(/is-open/);

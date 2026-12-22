@@ -7,6 +7,7 @@
 | `apartment.hdr`, `hall.hdr` (`assets/hdri/`) | Poly Haven, through `@pmndrs/assets`; reflections only | CC0 |
 | Walnut textures (`assets/textures/`) | Made for this project by `tools/make-walnut.py` | Original |
 | Turntable, room, speakers, lamp, cup and sleeves | Modelled in code for this project | Original |
+| Pictures of the room (`assets/stills/`) | Taken from the 3D room by `tools/make-stills.mjs` | Original |
 | Views through the window, plaster and linen | Drawn in code for this project | Original |
 | Room sound | Generated in the browser by `js/ambience.js`; no recordings | Original |
 | House records and background jazz (`assets/music/`) | U.S. Army Blues and Airmen of Note, see below | Public domain, credited in the Sound panel |
