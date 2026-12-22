@@ -85,7 +85,7 @@ for (const [name, prop] of Object.entries(PROPS)) {
   b.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') name_(); });
   b.addEventListener('focus', () => { if (b.matches(':focus-visible')) name_(); });
   for (const t of ['pointerleave', 'blur']) b.addEventListener(t, () => marquee(-1));
-  b.addEventListener('click', () => { prop.press(); b.setAttribute('aria-label', prop.label()); });
+  b.addEventListener('click', () => { prop.press(); b.setAttribute('aria-label', prop.label()); if (b.matches(':hover,:focus-visible')) name_(); });
   $('props').append(b);
 }
 function placeProps() {

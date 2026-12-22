@@ -29,7 +29,7 @@ Each one changes where the light comes from, not only its colour. No filter is l
 | Midnight Sessions | Hanging lamp and shelf lights only. The corners stay dark | On | A quiet bar, late |
 | Slow Mornings | High, soft daylight that fills the room | Off | Birds and a light breeze |
 
-- The selector sits beside Sound in the bottom corner. Its menu clears the shelves and the turntable.
+- The selector sits beside Sound in the bottom corner. At laptop size its menu clears the shelves and the turntable.
 - Changing atmosphere takes about two and a half seconds. Lights, reflections, view and room sound blend together. The record, its position and the jazz carry on.
 - The choice is remembered on the device. So is the lamp, separately for each atmosphere.
 - Slow Mornings uses dark text, because cream would vanish on a pale wall.

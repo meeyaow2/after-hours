@@ -38,7 +38,7 @@ h2:focus{outline:none}
 /* Masthead */
 .masthead{position:absolute;z-index:6;top:clamp(12px,2.6vh,28px);left:var(--edge);right:var(--edge);display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
 .masthead::before{content:"";position:absolute;z-index:-1;inset:-30px -50px auto;height:130px;background:linear-gradient(var(--head),#0000)}
-@media(max-width:699px){[data-view=deck] .masthead::before{background:linear-gradient(var(--ground) 45%,#0000)}}
+@media(max-width:699px){html:not([data-atmosphere=slow-mornings]) [data-view=deck] .masthead::before{background:linear-gradient(var(--ground) 45%,#0000)}}
 .brand,.quiet,.marquee{color:var(--text);text-shadow:var(--halo)}
 .brand{font:400 clamp(29px,3vw,46px)/1 var(--serif);transition:opacity .4s,color 1.4s}
 .quiet{pointer-events:auto;min-height:44px;padding:0 4px;font-size:13px;text-underline-offset:5px;transition:color 1.4s}
@@ -115,7 +115,7 @@ h2:focus{outline:none}
 #spotifyMount.is-open{min-height:152px;margin:14px 0 8px}
 #spotifyMount iframe{width:100%;height:152px;border:0;border-radius:8px;display:block;background:#111}
 .player-foot{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:4px}
-.link{min-height:44px;display:inline-flex;align-items:center;gap:7px;font-size:13px;text-decoration:none;color:var(--cream)}
+.link{white-space:nowrap;min-height:44px;display:inline-flex;align-items:center;gap:7px;font-size:13px;text-decoration:none;color:var(--cream)}
 .link:hover{text-decoration:underline;text-underline-offset:4px}
 .link svg{width:16px;height:16px}
 
@@ -162,6 +162,7 @@ input[type=range]:disabled{opacity:.45;cursor:default}
 .veil small{font-size:13px;color:var(--soft)}
 .scene-settled .veil{opacity:0;visibility:hidden;pointer-events:none}
 
+@media(min-width:700px) and (max-width:1250px){.player{padding-inline:18px}.player-foot{gap:4px}}
 @media(min-width:700px) and (max-width:1099px){
   #roomToggle{padding:0 13px}#roomToggle .label{position:absolute;clip-path:inset(50%)}
   .player{width:290px;padding:16px 18px 8px}
@@ -178,6 +179,7 @@ input[type=range]:disabled{opacity:.45;cursor:default}
   .dock-button span{position:absolute;clip-path:inset(50%)}
   .dock-button{padding:0 13px}
   .now{flex:1}
+  [data-view=shelves] .dock::before{content:"";position:absolute;z-index:-1;inset:-34px -12px -20px;background:linear-gradient(#0000,var(--ground) 42%)}
   .hint{left:118px;right:0;color:var(--text);text-shadow:var(--halo);transform:none;white-space:normal;line-height:1.3}
   .player{left:0;right:0;bottom:0;width:auto;max-height:62dvh;border-width:1px 0 0;border-radius:10px 10px 0 0;padding:16px 18px max(76px,calc(66px + env(safe-area-inset-bottom)))}
   .player h2{font-size:26px}

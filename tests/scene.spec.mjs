@@ -191,6 +191,7 @@ test('the lamp, speakers and cup can be used, and the lamp changes the room', as
   expect(off).toMatchObject({ lamp: 0, point: 0, shade: 0 });
   expect(off.fill).toBeLessThan(on.fill);
   await expect(lamp).toHaveAccessibleName('Switch the lamp on');
+  await expect(page.locator('#marqueeText')).toHaveText('Switch the lamp on');
   await page.locator('[data-prop=left]').click();
   await expect(page.locator('#soundTitle')).toBeFocused();
   await page.keyboard.press('Escape');
