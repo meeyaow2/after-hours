@@ -115,6 +115,7 @@ test('on this computer every record plays its own song, and its label wears its 
     await page.locator('#back').click();
   }
   await expect(page.locator('iframe')).toHaveCount(0);
+  expect(await page.content()).not.toMatch(/spotify/i);
 });
 
 test('away from this computer a record is silent until its own copy is added, and never asks for the project files', async ({ page }) => {
@@ -137,18 +138,87 @@ test('away from this computer a record is silent until its own copy is added, an
   expect(asked.filter(u => /assets\/(audio|music)\//.test(u))).toEqual([]);
 });
 
-test('several files at once find their own records by name', async ({ page }) => {
+const openMusic = async page => { await page.locator('#soundToggle').click(); await page.locator('#myMusic summary').click(); };
+const choices = page => page.evaluate(() => [...document.querySelectorAll('#musicList li')].map(li => [li.querySelector('label').textContent, li.querySelector('select').selectedOptions[0].text]));
+
+test('My music matches many files at once, and remembers them all', async ({ page }) => {
+  const sent = [];
+  page.on('request', r => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`.trim()));
   await open(page, HOSTED);
-  await record(page, 0).click();
+  await openMusic(page);
+  await expect(page.locator('#musicCount')).toHaveText('None yet');
+  const before = sent.length;
+  await page.locator('#musicFiles').setInputFiles([...SONGS.map(([, , file]) => tone(file, .5)), tone('holiday.wav', .5), { name: 'notes.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('not music') }]);
+  await expect(page.locator('#musicNote')).toHaveText("12 matched. 1 needs a record. Choose below. This browser can't play notes.mp3.");
+  // Showing the list may load the site's own font for a letter such as Ē.
+  expect(sent.slice(before).filter(r => !/^GET (blob:\S+|http:\/\/127\.0\.0\.1:\d+\/assets\/fonts\/[\w-]+\.woff2)$/.test(r))).toEqual([]);
+  await expect(page.locator('#musicCount')).toHaveText('12 of 12, 1 to match');
+  const expected = [['holiday.wav', 'Choose a record'], ...SONGS.map(([song, , file]) => [file, song])];
+  expect(await choices(page)).toEqual(expected);
+  await page.reload();
+  await expect(page.locator('#musicCount')).toHaveText('12 of 12, 1 to match');
+  await openMusic(page);
+  expect(await choices(page)).toEqual(expected);
+  await page.keyboard.press('Escape');
+  for (const i of [0, 10]) {
+    await record(page, i).click();
+    await seated(page);
+    await expect(page.locator('#sleeveText')).toHaveText(`Playing from your file, ${SONGS[i][2]}.`);
+    await page.locator('#start').click();
+    await expect.poll(() => status(page)).toMatch(/playing|ended/);
+    await page.locator('#back').click();
+  }
+});
+
+test('My music: a file can be given a record, moved, freed and removed by hand', async ({ page }) => {
+  await open(page, HOSTED);
+  await record(page, 1).click();
   await seated(page);
-  await page.locator('#copyFile').setInputFiles([...SONGS.map(([, , file]) => tone(file, .5)), tone('holiday.wav', .5)]);
-  await expect(page.locator('#copyNote')).toHaveText('12 of 12 records added. They stay on this device. Not added: holiday.wav. Take the record first, then add its file alone.');
-  const names = await page.evaluate(async () => { const { RECORDS, recordId, recordFor } = await import('/js/catalogue.js');
-    return { held: RECORDS.map(r => afterHours.library.get(recordId(r)).name), other: ['03 Limbo.m4a', 'Giveon - Heartbreak Anniversary (Official Audio).mp3', 'billie eilish - OCEAN EYES.flac', 'timeless.mp3'].map(recordFor) }; });
-  expect(names).toEqual({ held: SONGS.map(([, , file]) => file), other: [1, 10, 6, -1] });
+  await openMusic(page);
+  await page.locator('#musicFiles').setInputFiles([tone('track 01.wav'), tone('LIMBO.wav')]);
+  await expect(page.locator('#musicNote')).toHaveText('1 matched. 1 needs a record. Choose below.');
   await expect(page.locator('#playerStatus')).toHaveText('Ready to play');
-  await page.locator('#start').click();
-  await expect.poll(() => status(page)).toBe('playing');
+  const first = page.locator('#music0'), second = page.locator('#music1');
+  await expect(first.locator('option', { hasText: 'LIMBO' })).toBeDisabled();       // taken, so nothing is overwritten
+  await second.selectOption({ label: 'ocean eyes' });                               // move the matched one
+  await expect(second).toBeFocused();
+  await expect(page.locator('#playerStatus')).toHaveText('Needs your own copy to play');
+  await first.selectOption({ label: 'LIMBO' });
+  await expect(page.locator('#playerStatus')).toHaveText('Ready to play');
+  await expect(page.locator('#sleeveText')).toHaveText('Playing from your file, track 01.wav.');
+  await expect.poll(() => choices(page)).toEqual([['track 01.wav', 'LIMBO'], ['LIMBO.wav', 'ocean eyes']]);
+  await page.locator('#musicFiles').setInputFiles(tone('LIMBO.wav'));               // the visitor's choice outlasts the name
+  await expect(page.locator('#musicNote')).toHaveText('1 matched.');
+  await expect(page.locator('#musicCount')).toHaveText('2 of 12');
+  await page.waitForTimeout(300);
+  await page.reload();
+  await expect(page.locator('#musicCount')).toHaveText('2 of 12');
+  await openMusic(page);
+  expect(await choices(page)).toEqual([['track 01.wav', 'LIMBO'], ['LIMBO.wav', 'ocean eyes']]);
+  await page.locator('#music0').selectOption({ label: 'Choose a record' });
+  await expect(page.locator('#musicCount')).toHaveText('1 of 12, 1 to match');
+  await page.getByRole('button', { name: 'Remove track 01.wav' }).click();
+  await page.getByRole('button', { name: 'Remove LIMBO.wav' }).click();
+  await expect(page.locator('#importMusic')).toBeFocused();
+  await expect(page.locator('#musicCount')).toHaveText('None yet');
+  await page.waitForTimeout(300);
+  await page.reload();
+  await expect(page.locator('#game')).toHaveClass(/scene-settled/);
+  await expect(page.locator('#musicCount')).toHaveText('None yet');
+});
+
+test('files are matched by name, or by the title inside an MP3', async ({ page }) => {
+  await open(page, HOSTED);
+  const found = await page.evaluate(async () => {
+    const { recordFor } = await import('/js/catalogue.js'), { titleInside } = await import('/js/library.js');
+    const tag = (version, encoding, bytes) => { const n = bytes.length + 1; return new File([new Uint8Array([0x49, 0x44, 0x33, version, 0, 0, 0, 0, 0, n + 10, 0x54, 0x49, 0x54, 0x32, 0, 0, 0, n, 0, 0, encoding, ...bytes])], '01.mp3'); };
+    const wide = [0xff, 0xfe, ...[...'ocean eyes'].flatMap(c => [c.charCodeAt(0), 0])];
+    return {
+      names: ['03 Limbo.m4a', 'Giveon - Heartbreak Anniversary (Official Audio).mp3', 'billie eilish - OCEAN EYES.flac', 'timeless.mp3'].map(recordFor),
+      titles: [await titleInside(tag(4, 3, new TextEncoder().encode('Easy On Me'))), await titleInside(tag(3, 1, wide)), await titleInside(new File(['no tag here'], 'x.mp3'))],
+    };
+  });
+  expect(found).toEqual({ names: [1, 10, 6, -1], titles: ['Easy On Me', 'ocean eyes', ''] });
 });
 
 test('all the music comes from this site, with no accounts or outside players', async ({ page }) => {
@@ -294,6 +364,14 @@ for (const [width, height] of [[320, 640], [375, 667], [390, 844], [430, 932], [
     await check('shelves with a record loaded');
     await page.locator('#soundToggle').click();
     await expect(page.locator('#soundPanel')).toBeInViewport({ ratio: 0.99 });
+    await page.locator('#myMusic summary').click();
+    await page.locator('#musicFiles').setInputFiles([tone('a very long file name from an old computer that never ends.wav', .5), tone('LIMBO.wav', .5)]);
+    await expect(page.locator('#musicCount')).toHaveText('1 of 12, 1 to match');
+    await expect(page.locator('#soundPanel')).toBeInViewport({ ratio: 0.99 });
+    expect(await page.evaluate(() => {
+      const panel = document.getElementById('soundPanel');
+      return [panel.scrollWidth <= panel.clientWidth, ...[...document.querySelectorAll('#musicList select,#musicList button,#myMusic summary')].map(e => { const b = e.getBoundingClientRect(); return b.height >= 43.5 && b.width >= 43.5; })];
+    })).toEqual([true, true, true, true, true, true]);
     await page.locator('#roomToggle').click();
     await expect(page.locator('#soundPanel')).toBeHidden();
     await expect(page.locator('#roomPanel')).toBeInViewport({ ratio: 0.99 });
@@ -379,6 +457,10 @@ test('no accessibility violations at the shelves, the turntable or either panel,
   const scan = async () => (await new AxeBuilder({ page }).analyze()).violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(', ')}`);
   expect(await scan()).toEqual([]);
   await page.locator('#soundToggle').click();
+  expect(await scan()).toEqual([]);
+  await page.locator('#myMusic summary').click();
+  await page.locator('#musicFiles').setInputFiles([tone('holiday.wav', .5), tone('LIMBO.wav', .5)]);
+  await expect(page.locator('#musicCount')).toHaveText('1 of 12, 1 to match');
   expect(await scan()).toEqual([]);
   await page.locator('#roomToggle').click();
   expect(await scan()).toEqual([]);

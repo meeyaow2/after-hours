@@ -69,6 +69,6 @@ Design decisions are in [`DESIGN_NOTES.md`](DESIGN_NOTES.md). The audit and phas
 
 ## Music
 
-Each record plays its own song. On your own computer that is the file in `assets/audio/`. Anywhere else, visitors add their own copies, which never leave their device. Background jazz is separate and comes from `assets/music/`. No account or streaming service is needed.
+Each record plays its own song. On your own computer that is the file in `assets/audio/`. Anywhere else, visitors import their own files under *My music* in the Sound menu. The files never leave their device. Background jazz is separate and comes from `assets/music/`. No account or streaming service is needed.
 
-The songs in `assets/audio/` have no licence on record. [`docs/MUSIC.md`](docs/MUSIC.md) covers what that means before publishing.
+The songs in `assets/audio/` have no licence on record. [`docs/LAUNCH.md`](docs/LAUNCH.md) lists what has to be settled before publishing.

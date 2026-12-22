@@ -85,10 +85,9 @@
       <div class="sleeve-actions">
         <button class="link" id="addCopy" type="button"></button>
         <button class="link" id="removeCopy" type="button">Remove</button>
-        <a class="link" id="listen" target="_blank" rel="noopener noreferrer">Listen on Spotify<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 5H5v10h10v-3M11 5h4v4M15 5l-6 6"/></svg></a>
       </div>
       <p class="note" id="copyNote" role="status"></p>
-      <input id="copyFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" aria-label="Your own copies of the songs" tabindex="-1" multiple hidden>
+      <input id="copyFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" aria-label="Your own copy of the song" tabindex="-1" hidden>
     </div>
     <div class="player-foot">
       <button class="link" id="back" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"/></svg>Back to the shelves</button>
@@ -140,6 +139,14 @@
       <p class="note" id="ambienceName"></p>
       <label class="field"><span class="sr-only">Room sound </span>Volume <input id="ambienceVolume" type="range" min="0" max="100"></label>
     </div>
+    <details class="channel music" id="myMusic">
+      <summary><h3>My music</h3><span class="note" id="musicCount"></span></summary>
+      <p class="note">Your files are matched to records by name. They stay in this browser and are never uploaded.</p>
+      <button class="text-button" id="importMusic" type="button">Import files</button>
+      <input id="musicFiles" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" aria-label="Your music files" tabindex="-1" multiple hidden>
+      <p class="note" id="musicNote" role="status"></p>
+      <ul class="music-list" id="musicList"></ul>
+    </details>
     <p class="note" id="volumeNote" hidden>This device sets record and jazz volume with its own buttons.</p>
     <p class="note">Background jazz: <a href="https://freemusicarchive.org/music/US_Army_Blues/Live_At_Blues_Alley" target="_blank" rel="noopener">U.S. Army Blues</a> and the U.S. Air Force's <a href="https://commons.wikimedia.org/wiki/Category:The_Airmen_of_Note" target="_blank" rel="noopener">Airmen of Note</a>. Public domain recordings, used without their endorsement.</p>
   </section>

@@ -5,7 +5,7 @@ import { createFlatRoom } from './flat.js';
 import { stillFits, sleeveSpots } from './still.js';
 import { loadCovers } from './covers.js';
 import { createAmbience } from './ambience.js';
-import { createLibrary } from './library.js';
+import { createLibrary, isLoose, titleInside } from './library.js';
 import { ATMOSPHERES, DEFAULT_ATMOSPHERE } from './scene/atmospheres.js';
 
 const $ = id => document.getElementById(id);
@@ -204,44 +204,103 @@ function followJazz() {
   wasSounding = sounding;
 }
 
-/* ---------- The visitor's own copies ---------- */
+/* ---------- The visitor's own copies ----------
+   One at a time in the player, or many at once under My music in the Sound menu. */
+const STAYS = { kept: 'stays on this device', visit: 'lasts for this visit, because this browser won\'t store it' };
 async function addCopy(file) {
   const i = loaded, { song } = RECORDS[i], tell = text => { if (loaded === i) $('copyNote').textContent = text; };
   tell('Opening your file…');
-  const result = await library.add(recordId(RECORDS[i]), file);
-  if (result === 'unplayable') { tell(`This browser can't play ${file.name}. Try an MP3, M4A or WAV file.`); return; }
-  tell(result === 'kept' ? 'Added. It stays on this device.' : 'Added for this visit. This browser won\'t store it for next time.');
+  if (!await library.canPlay(file)) { tell(`This browser can't play ${file.name}. Try an MP3, M4A or WAV file.`); return; }
+  tell(`Added. It ${STAYS[await library.add(recordId(RECORDS[i]), file)]}.`);
   announce(`Your copy of ${song} is ready to play.`);
-  copiesChanged(i);
+  musicChanged(true);
 }
 async function removeCopy() {
-  const i = loaded;
-  await library.remove(recordId(RECORDS[i]));
-  if (loaded === i) $('copyNote').textContent = 'Removed from this browser. Your original file is untouched.';
-  copiesChanged(i);
+  await library.remove(recordId(RECORDS[loaded]));
+  $('copyNote').textContent = 'Removed from this browser. Your original file is untouched.';
+  musicChanged(true);
 }
-/* One file goes on the record in hand. Several are matched to records by name. */
-async function addCopies(files) {
-  if (files.length === 1) return addCopy(files[0]);
-  const tell = text => { $('copyNote').textContent = text; };
-  tell(`Opening ${files.length} files…`);
-  const left = [], added = new Set();
-  let visit = false;
-  for (const file of files) {
-    const i = recordFor(file.name), result = i < 0 ? 'unknown' : await library.add(recordId(RECORDS[i]), file);
-    if (result === 'unknown' || result === 'unplayable') left.push(file.name); else added.add(i);
-    visit ||= result === 'visit';
+
+/* Where an imported file goes: back where it was, if it has been here before;
+   to the record it names, if that is free; or to wait for the visitor to choose. */
+async function placeFor(file) {
+  const before = library.all().find(f => f.name === file.name);
+  if (before) return before.id;
+  let i = recordFor(file.name);
+  if (i < 0) i = recordFor(await titleInside(file));
+  return i >= 0 && !library.has(recordId(RECORDS[i])) ? recordId(RECORDS[i]) : library.looseId();
+}
+let importing = false;
+async function importMusic(files) {
+  if (importing) return;
+  importing = true;
+  const refused = [];
+  let placed = 0, loose = 0, visit = false;
+  for (const [n, file] of files.entries()) {
+    $('musicNote').textContent = `Adding ${n + 1} of ${files.length}…`;
+    if (!await library.canPlay(file)) { refused.push(file.name); continue; }
+    const id = await placeFor(file);
+    if (await library.add(id, file) === 'visit') visit = true;
+    if (isLoose(id)) loose++; else placed++;
+    musicChanged(true);
   }
-  const names = left.length > 3 ? `${left.slice(0, 3).join(', ')} and ${left.length - 3} more` : left.join(', ');
-  tell([
-    added.size && `${added.size} of ${RECORDS.length} records added. ${visit ? 'This browser keeps them for this visit only.' : 'They stay on this device.'}`,
-    left.length && `Not added: ${names}. Take the record first, then add its file alone.`,
-  ].filter(Boolean).join(' '));
-  if (added.has(loaded)) copiesChanged(loaded);
+  importing = false;
+  if (placed + loose && !visit) navigator.storage?.persist?.().catch(() => {});   // ask the browser not to clear them
+  $('musicNote').textContent = [
+    placed && `${placed} matched.`,
+    loose && `${loose} ${loose === 1 ? 'needs' : 'need'} a record. Choose below.`,
+    refused.length && `This browser can't play ${refused.slice(0, 3).join(', ')}${refused.length > 3 ? ` and ${refused.length - 3} more` : ''}.`,
+    visit && 'This browser won\'t store files, so they last for this visit.',
+  ].filter(Boolean).join(' ');
 }
-function copiesChanged(i) {
-  if (loaded === i) { wantsPlay = false; player.load(sourceFor(i)); jazz.recordStopped(); }
+
+/* After any change: the record in hand gets its new source, and the list follows.
+   Rows keep their place while someone is working through them. */
+function musicChanged(sort = false) {
+  if (loaded >= 0 && sourceFor(loaded).url !== player.source.url) { wantsPlay = false; player.load(sourceFor(loaded)); jazz.recordStopped(); }
   render();
+  renderMusic(sort);
+}
+let rows = [];                                // ids, in the order shown
+function renderMusic(sort = false) {
+  const files = library.all(), at = id => RECORDS.findIndex(r => recordId(r) === id);
+  const held = files.filter(f => !isLoose(f.id)).length, loose = files.length - held;
+  $('musicCount').textContent = files.length ? `${held} of ${RECORDS.length}${loose ? `, ${loose} to match` : ''}` : 'None yet';
+  if (sort) rows = files.map(f => f.id).sort((a, b) => at(a) - at(b));
+  $('musicList').replaceChildren(...rows.map((id, n) => {
+    const name = library.get(id).name, row = document.createElement('li'), label = document.createElement('label');
+    const select = document.createElement('select'), remove = document.createElement('button');
+    label.textContent = label.title = name;
+    label.htmlFor = select.id = `music${n}`;
+    select.add(new Option('Choose a record', '', true));
+    RECORDS.forEach((r, i) => {
+      const option = new Option(r.song, i, false, recordId(r) === id);
+      option.disabled = library.has(recordId(r)) && recordId(r) !== id;      // free it first
+      select.add(option);
+    });
+    select.addEventListener('change', () => {
+      const to = select.value === '' ? library.looseId() : recordId(RECORDS[select.value]);
+      const done = library.move(id, to);
+      rows[n] = to;
+      musicChanged();
+      $(`music${n}`).focus();
+      announce(select.value === '' ? `${name} has no record.` : `${name} now plays on ${RECORDS[select.value].song}.`);
+      return done;
+    });
+    remove.type = 'button';
+    remove.className = 'icon';
+    remove.setAttribute('aria-label', `Remove ${name}`);
+    remove.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 6l8 8M14 6l-8 8"/></svg>';
+    remove.addEventListener('click', () => {
+      library.remove(id);
+      rows.splice(n, 1);
+      musicChanged();
+      $('musicNote').textContent = `${name} removed from this browser. Your original file is untouched.`;
+      ($(`music${Math.min(n, rows.length - 1)}`) || $('importMusic')).focus();
+    });
+    row.append(label, select, remove);
+    return row;
+  }));
 }
 
 /* ---------- Drawing the interface ---------- */
@@ -276,12 +335,10 @@ function render() {
     $('sleeveText').textContent = {
       own: `Playing from your file, ${file}.`,
       project: 'Playing the project\'s file, on this computer only.',
-      none: 'Add your own copy, or choose files for several records at once. They stay on this device.',
+      none: 'Add your own copy, or import several at once from the Sound menu, under My music.',
     }[kind];
     $('addCopy').textContent = kind === 'own' ? 'Change file' : 'Add your own copy';
     $('removeCopy').hidden = kind !== 'own';
-    $('listen').href = `https://open.spotify.com/${record.spotify}`;
-    $('listen').setAttribute('aria-label', `Listen on Spotify: ${record.song}, opens in a new tab`);
     $('nowOpen').setAttribute('aria-label', `Open the player for ${title}`);
     for (const id of ['start', 'nowStart']) {
       $(id).setAttribute('aria-label', active ? 'Pause' : 'Play');
@@ -396,8 +453,10 @@ $('localSeek').addEventListener('pointerdown', () => { seeking = true; });
 addEventListener('pointerup', () => { seeking = false; });
 $('localSeek').addEventListener('input', e => { player.seek(e.target.value / 1000); room.refresh(); });
 $('addCopy').addEventListener('click', () => $('copyFile').click());
-$('copyFile').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; if (files.length && loaded >= 0) addCopies(files); });
+$('copyFile').addEventListener('change', e => { const [file] = e.target.files; e.target.value = ''; if (file && loaded >= 0) addCopy(file); });
 $('removeCopy').addEventListener('click', removeCopy);
+$('importMusic').addEventListener('click', () => $('musicFiles').click());
+$('musicFiles').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) importMusic(files); });
 $('masterVolume').addEventListener('input', e => player.setVolume(e.target.value / 100));
 $('muteVolume').addEventListener('click', () => player.toggleMute());
 player.audio.addEventListener('timeupdate', () => { if (room) progress(); });
@@ -493,9 +552,10 @@ async function open() {
     addEventListener('resize', () => { if (waiting()) showStill(); });
   }
   const timer = setTimeout(lift, flat ? 0 : Math.max(0, VEIL - performance.now()));
-  library.open().then(() => {
-    if (loaded >= 0 && ['missing', 'loading', 'ready'].includes(player.status) && library.has(recordId(RECORDS[loaded]))) player.load(sourceFor(loaded));
-    render();
+  renderMusic();
+  library.open(() => {
+    if (loaded >= 0 && !['missing', 'loading', 'ready'].includes(player.status)) renderMusic(true);
+    else musicChanged(true);
   });
   if (params.get('covers') !== 'own') loadCovers(RECORDS, setCover);
   if (!flat) {

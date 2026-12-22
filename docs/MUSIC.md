@@ -13,16 +13,20 @@ Each record plays its own song. Background jazz is separate, with its own contro
 - No other music is ever put in a record's place.
 - The disc's centre label always carries the album's own cover.
 - `?songs=off` shows the public behaviour on your own computer.
-- *Listen on Spotify* is an ordinary link that opens a new tab. Nothing on the page connects to Spotify.
+- Nothing on the page links or connects to a streaming service.
 
-### Adding your own copies
+### Adding your own music
 
-*Add your own copy* takes one file for the record on the turntable, or several at once, matched to records by file name. All twelve files in `assets/audio/` match.
+- **In the player:** *Add your own copy* takes one file for the record on the turntable.
+- **In the Sound menu:** *My music* imports many files at once.
 
-- An added file is stored in that browser and played from there. Tests check that nothing is uploaded.
-- *Remove* deletes the browser's copy. The original file isn't touched.
+*My music* matches each file by its name, then by the title inside an MP3. Files it can't match come first in the list, each with a menu for choosing the record. Any match can be changed the same way. A record that already has a file can't be overwritten; its file has to be moved or removed first.
+
+- Files, matches and choices are stored in that browser, and are there on the next visit. Tests check that nothing is uploaded.
+- After an import, the page asks the browser not to clear the files. Firefox may show its own permission question.
 - If the browser blocks storage, files work for that visit and the page says so.
-- Clearing the browser's data also clears added files.
+- Clearing the browser's data removes them. Safari may also clear them after a week without a visit.
+- *Remove* deletes the browser's copy. The original file isn't touched.
 
 ## Background jazz
 
@@ -44,21 +48,13 @@ Five public domain recordings by the U.S. Army Blues and the U.S. Air Force's Ai
 | Public repository | Downloadable from both branches, and from history even after deletion |
 | Private preview | Not included |
 
-### Before publishing
-
-Nothing below happens without Amanda's approval.
-
-1. **Clear the songs, or keep them private.** Playing a full song on request on a public site normally needs permission for the recording (the label) and for the song itself (the publisher).
-2. **If they stay private,** keep the files on your own computer, outside the repository, and take them off `main` and the live site.
-3. **Then decide about history.** Either make the repository private, which takes the site down on a free GitHub plan, or rewrite history, which changes every commit ID and can't be undone easily.
-
-If a song is cleared later, it can be allowed to play publicly on its own.
+What has to happen before publishing is in [`LAUNCH.md`](LAUNCH.md).
 
 ### Album artwork
 
 No artwork is stored in the repository. The development branch links to Apple's image server. The live site links to nine websites, including shops and radio stations. Album artwork belongs to the labels and artists either way.
 
-Amanda has chosen to keep the album covers for now. Before publishing, one of these needs settling:
+Amanda has chosen to keep the album covers. That needs permission before publishing. The choices are:
 
 | Option | Effect |
 | --- | --- |

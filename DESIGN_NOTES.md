@@ -38,7 +38,7 @@ Each one changes where the light comes from, not only its colour. No filter is l
 ## Things that respond
 
 - **Lamp.** Turning it off also takes its share of light away from the walls and the turntable.
-- **Speakers.** They open the sound controls: record, background jazz, room sound and Mute all.
+- **Speakers.** They open the sound controls: record, background jazz, room sound and Mute all. *My music* sits closed at the bottom, so importing files adds nothing to the room itself.
 - **Cup.** Its steam fades over 80 seconds. Pressing it brings a fresh one. The cup is optional: `?cup=off` shows the room without it.
 - The speaker cones don't move. Movement would suggest sound that may not be playing.
 
