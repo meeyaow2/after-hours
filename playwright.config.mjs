@@ -10,7 +10,7 @@ export default defineConfig({
   retries: 0,
   reporter: 'list',
   use: { baseURL: 'http://127.0.0.1:4175/', viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' },
-  webServer: { command: 'python3 -m http.server 4175 --bind 127.0.0.1', port: 4175, reuseExistingServer: true, stdout: 'ignore', stderr: 'ignore' },
+  webServer: { command: 'node tools/serve.mjs 4175', port: 4175, reuseExistingServer: true, stdout: 'ignore', stderr: 'ignore' },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, launchOptions: { args: webgl } } },
     // These two check layout, keyboard use and the flat room, which need no GPU.

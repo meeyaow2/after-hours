@@ -60,6 +60,7 @@ Tests run on every push except to `main`, and on pull requests. Firefox and WebK
 | `js/scene/materials.js` | Walnut, brushed metal and vinyl. |
 | `js/flat.js` | The flat room, with the same interface as the 3D one. It opens first while the 3D room gets ready. |
 | `js/still.js`, `assets/stills/` | The picture of the room shown while the 3D one is being built. |
+| `tools/serve.mjs` | Serves the site on your computer. Sends music in pieces, as GitHub Pages does, which Safari needs. |
 | `tools/make-walnut.py` | Generates the walnut textures. |
 | `tools/make-stills.mjs` | Takes the pictures in `assets/stills/`. **Run it again after changing how the room looks.** |
 
