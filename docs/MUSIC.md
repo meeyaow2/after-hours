@@ -24,6 +24,7 @@ Each record plays its own song. Background jazz is separate, with its own contro
 
 - Files, matches and choices are stored in that browser, and are there on the next visit. Tests check that nothing is uploaded.
 - After an import, the page asks the browser not to clear the files. Firefox may show its own permission question.
+- Closing the browser or updating the site doesn't remove them. A test checks this in three browser engines, using files stored the way the first version stored them.
 - If the browser blocks storage, files work for that visit and the page says so.
 - Clearing the browser's data removes them. Safari may also clear them after a week without a visit.
 - *Remove* deletes the browser's copy. The original file isn't touched.

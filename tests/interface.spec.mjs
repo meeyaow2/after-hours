@@ -170,6 +170,60 @@ test('My music matches many files at once, and remembers them all', async ({ pag
   }
 });
 
+test('imported songs survive a closed browser, and a newer version of the site', async ({ playwright, browserName, launchOptions, baseURL }, info) => {
+  const visit = async run => {
+    const context = await playwright[browserName].launchPersistentContext(info.outputPath('profile'), { ...launchOptions, baseURL, viewport: { width: 1000, height: 700 }, reducedMotion: 'reduce' });
+    const page = context.pages()[0] ?? await context.newPage();
+    await page.route(url => /^https?:$/.test(url.protocol) && url.hostname !== '127.0.0.1', route => route.abort());
+    try { await run(page); } finally { await context.close(); }
+  };
+  const all = page => expect(page.locator('#musicCount')).toHaveText('12 of 12');
+  // Files exactly as the first version stored them. If this fails, visitors would lose their music.
+  await visit(async page => {
+    await page.goto('/css/app.css');
+    await page.evaluate(async ([songs, bytes]) => {
+      const done = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+      const opening = indexedDB.open('afterhours-own', 1);
+      opening.onupgradeneeded = () => opening.result.createObjectStore('copies');
+      const db = await done(opening), files = db.transaction('copies', 'readwrite').objectStore('copies');
+      for (const [song, artist, name] of songs) files.put({ name, type: 'audio/wav', data: new Uint8Array(bytes).buffer }, `${artist} / ${song}`);
+      await new Promise((ok, no) => { files.transaction.oncomplete = ok; files.transaction.onabort = no; });
+    }, [SONGS.filter((_, i) => i !== 5), [...tone('', .5).buffer]]);
+  });
+  await visit(async page => {
+    await open(page, HOSTED);
+    await expect(page.locator('#musicCount')).toHaveText('11 of 12');
+    await record(page, 5).click();
+    await seated(page);
+    await page.locator('#copyFile').setInputFiles(tone('soft spot.wav', .5));
+    await expect(page.locator('#copyNote')).toHaveText('Added. It stays on this device.');
+    await all(page);
+  });
+  await visit(async page => {
+    await open(page, HOSTED);
+    await all(page);
+    for (const i of [0, 5, 10]) {
+      await record(page, i).click();
+      await seated(page);
+      await expect(page.locator('#playerStatus')).toHaveText('Ready to play');
+      await page.locator('#start').click();
+      await expect.poll(() => status(page)).toMatch(/playing|ended/);
+      await page.locator('#back').click();
+    }
+  });
+});
+
+test('a file the browser fails to finish saving is not called saved', async ({ page }) => {
+  await page.addInitScript(() => {
+    const put = IDBObjectStore.prototype.put;            // as on a full disk
+    IDBObjectStore.prototype.put = function (...args) { const r = put.apply(this, args); r.addEventListener('success', () => this.transaction.abort()); return r; };
+  });
+  await open(page, HOSTED);
+  await openMusic(page);
+  await page.locator('#musicFiles').setInputFiles(tone('LIMBO.wav', .5));
+  await expect(page.locator('#musicNote')).toHaveText("1 matched. This browser won't store files, so they last for this visit.");
+});
+
 test('My music: a file can be given a record, moved, freed and removed by hand', async ({ page }) => {
   await open(page, HOSTED);
   await record(page, 1).click();
