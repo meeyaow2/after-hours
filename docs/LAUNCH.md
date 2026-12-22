@@ -32,6 +32,10 @@ Visitors adding their own files need no licence from the site, because the site 
 - Room sound, textures, the turntable and all objects were made for this project.
 - There are no accounts, tracking or uploads.
 
+## Public preview
+
+`node tools/make-preview.mjs <new folder>` builds a copy of this branch without the twelve songs or the album covers. It is meant for a `preview/` folder on `main`, served at `/after-hours/preview/` beside the live site. GitHub Pages publishes `main` only, so adding or updating it is a commit to `main` and needs Amanda's approval each time. It is not online yet.
+
 ## Launch steps
 
 1. Amanda finishes the interactive review.
