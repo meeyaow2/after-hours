@@ -58,9 +58,11 @@ If a song is cleared later, it can be allowed to play publicly on its own.
 
 No artwork is stored in the repository. The development branch links to Apple's image server. The live site links to nine websites, including shops and radio stations. Album artwork belongs to the labels and artists either way.
 
+Amanda has chosen to keep the album covers for now. Before publishing, one of these needs settling:
+
 | Option | Effect |
 | --- | --- |
-| **A. Sleeves drawn for this project** (recommended) | Same shelf, records, colours and titles, with no artwork. Add `?covers=own` to the address to see it |
+| A. Sleeves drawn for this project | Same shelf, records, colours and titles, with no artwork. Add `?covers=own` to the address to see it |
 | B. Keep Apple's artwork | Apple's terms allow it to promote the music, next to a link to its store. The page has no such link, and a listening room may not count as promotion |
 | C. Ask the labels | Certain, but slow for twelve records |
 
