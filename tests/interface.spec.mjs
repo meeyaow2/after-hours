@@ -132,6 +132,20 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   const sent = [];
   page.on('request', r => sent.push(`${r.method()} ${r.url()}`));
   await page.locator('#copyFile').setInputFiles(tone('my easy on me.wav'));
+  // Ask the browser itself, without this site's code. GitHub's Linux build of WebKit
+  // may have no decoder, and then the right answer is a clear refusal.
+  const native = await page.evaluate(data => new Promise(done => {
+    const audio = new Audio();
+    audio.onloadedmetadata = () => done('plays');
+    audio.onerror = () => done(`error ${audio.error?.code}: ${audio.error?.message}`);
+    audio.src = data;
+  }), `data:audio/wav;base64,${tone('x.wav').buffer.toString('base64')}`);
+  console.log(`this browser and a plain WAV file: ${native}`);
+  if (native !== 'plays') {
+    await expect(page.locator('#copyNote')).toHaveText("This browser can't play my easy on me.wav. Try an MP3, M4A or WAV file.");
+    await expect(page.locator('#kind')).toHaveText('House record');
+    return;
+  }
   await expect(page.locator('#copyNote')).toHaveText(/^Added/);
   await expect(page.locator('#kind')).toHaveText('Your copy');
   await expect(page.locator('#song')).toHaveText('Easy On Me');
