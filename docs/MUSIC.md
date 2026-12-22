@@ -33,7 +33,7 @@ Five public domain recordings by the U.S. Army Blues and the U.S. Air Force's Ai
 | Question | Answer |
 | --- | --- |
 | Do the files exist? | Yes. The same twelve MP3s, about 44 MB, are on `main` and on the development branch, added in commit `11a3986` |
-| Do they play? | Yes. All twelve decode without errors and play for their full length, through the original code and the current code. The two `.mp4` files are 912 bytes each, hold no music and are not used |
+| Do they play? | Yes. All twelve decode without errors from start to finish, and start playing in the original page and the current one. The two `.mp4` files are 912 bytes each, hold no music and are not used |
 | Are they cleared for public hosting? | No licence is recorded for any of them. Several files' tags name YouTube channels |
 
 ### Where the public can get them now
