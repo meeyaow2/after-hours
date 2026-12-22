@@ -3,6 +3,7 @@ import { settings, save } from './settings.js';
 import { createRecordPlayer, createJazz, volumeIsAdjustable } from './playback.js';
 import { createFlatRoom } from './flat.js';
 import { stillFits, sleeveSpots } from './still.js';
+import { loadCovers } from './covers.js';
 import { createAmbience } from './ambience.js';
 import { createLibrary, isLoose, titleInside } from './library.js';
 import { ATMOSPHERES, DEFAULT_ATMOSPHERE } from './scene/atmospheres.js';
@@ -116,7 +117,7 @@ const ambience = createAmbience({ scene: atmosphere, volume: settings.roomVolume
 /* Every record plays its own song and nothing else: the visitor's own copy or,
    while the site runs on your computer, the file in assets/audio. Without either
    it stays silent. ?songs=off shows what the public would get. */
-const ON_THIS_COMPUTER = false;
+const ON_THIS_COMPUTER = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && params.get('songs') !== 'off';
 function sourceFor(i) {
   const { song, artist, file } = RECORDS[i], copy = library.get(recordId(RECORDS[i]));
   if (copy) return { kind: 'own', title: song, artist, file: copy.name, url: copy.url };
@@ -556,6 +557,7 @@ async function open() {
     if (loaded >= 0 && !['missing', 'loading', 'ready'].includes(player.status)) renderMusic(true);
     else musicChanged(true);
   });
+  if (params.get('covers') !== 'own') loadCovers(RECORDS, setCover);
   if (!flat) {
     try {
       // On a phone the shelves are not in 3D, so the covers can load first.
