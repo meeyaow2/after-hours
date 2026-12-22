@@ -132,13 +132,10 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   const sent = [];
   page.on('request', r => sent.push(`${r.method()} ${r.url()}`));
   await page.locator('#copyFile').setInputFiles(tone('my easy on me.wav'));
-  await expect(page.locator('#copyNote')).toHaveText(/^Added/);
+  await expect(page.locator('#copyNote')).toHaveText('Added. It stays on this device.');
   await expect(page.locator('#kind')).toHaveText('Your copy');
   await expect(page.locator('#song')).toHaveText('Easy On Me');
   await expect(page.locator('#sleeveText')).toHaveText('Playing from your file, my easy on me.wav.');
-  await expect(page.locator('#copyNote')).toHaveText(/^Added/);
-  const kept = (await page.locator('#copyNote').textContent()).includes('stays on this device');
-  console.log(`own file: ${kept ? 'stored for next time' : 'this visit only, storage refused'}`);
   await page.locator('#start').click();
   await expect.poll(() => status(page)).toBe('playing');
   expect(await page.evaluate(() => afterHours.player.audio.src)).toMatch(/^blob:/);
@@ -146,14 +143,15 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   await page.locator('#back').click();
   await record(page, 4).click();
   await expect(page.locator('#kind')).toHaveText('House record');       // only the record it was added to
-  if (kept) {
-    await page.reload();
-    await expect(page.locator('#game')).toHaveClass(/scene-settled/);
-    await expect.poll(() => page.evaluate(() => afterHours.library.has('Adele / Easy On Me'))).toBe(true);
-  } else await page.locator('#back').click();
+  await page.reload();
+  await expect(page.locator('#game')).toHaveClass(/scene-settled/);
+  await expect.poll(() => page.evaluate(() => afterHours.library.has('Adele / Easy On Me'))).toBe(true);
   await record(page, 3).click();
   await expect(page.locator('#kind')).toHaveText('Your copy');
   await seated(page);
+  await page.locator('#start').click();                                 // still plays after a reload
+  await expect.poll(() => status(page)).toBe('playing');
+  expect(sent.filter(r => !/^GET (blob:|http:\/\/127\.0\.0\.1)/.test(r))).toEqual([]);
   await page.locator('#removeCopy').click();
   await expect(page.locator('#kind')).toHaveText('House record');
   await expect(page.locator('#removeCopy')).toBeHidden();
@@ -245,7 +243,6 @@ for (const [width, height] of [[320, 640], [375, 667], [390, 844], [430, 932], [
     await record(page, 11).click();
     await seated(page);
     await check('turntable');
-    if (width === 320) console.log(`player text at 320px: ${await page.evaluate(() => document.querySelector('.player').scrollHeight)}px`);
     await page.locator('#back').click();
     await check('shelves with a record loaded');
     await page.locator('#soundToggle').click();
@@ -262,7 +259,6 @@ test('longer text in the phone player scrolls, and never slides under the button
   await open(page, FLAT);
   await record(page, 11).click();
   await seated(page);
-  console.log(`player text at 320px, stand-in fonts: ${await page.evaluate(() => document.querySelector('.player').scrollHeight)}px`);
   await page.evaluate(() => { document.getElementById('sleeveText').textContent += ' One more line of words, and then another line of words after it.'; });
   for (const id of ['addCopy', 'soundToggle', 'roomToggle', 'back']) {
     await page.locator(`#${id}`).scrollIntoViewIfNeeded();
