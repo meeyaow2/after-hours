@@ -23,8 +23,8 @@ function fader(audio) {
 }
 
 /* ---------- The record on the platter ----------
-   status: empty | loading | ready | playing | paused | ended | error
-   source: what is really in the grooves, { kind: 'own' | 'house', title, artist, url } */
+   status: empty | missing | loading | ready | playing | paused | ended | error
+   source: { kind, title, artist, url }. Without a url there is nothing to play. */
 export function createRecordPlayer(onChange) {
   const audio = new Audio();
   audio.preload = 'metadata';
@@ -52,13 +52,13 @@ export function createRecordPlayer(onChange) {
     load(next) {
       audio.pause();
       source = next;
-      audio.src = next.url;
+      if (next.url) audio.src = next.url; else audio.removeAttribute('src');
       audio.load();
-      status = 'loading';
+      status = next.url ? 'loading' : 'missing';
       onChange();
     },
     async play() {
-      if (!source) return false;
+      if (!source?.url) return false;
       if (status === 'error') audio.load();
       if (volumeIsAdjustable) audio.volume = 0;
       try {
@@ -72,7 +72,7 @@ export function createRecordPlayer(onChange) {
     },
     pause() { audio.pause(); },
     stop() {
-      if (!source) return;
+      if (!source?.url) return;
       audio.pause(); rewind();
       set(audio.readyState ? 'ready' : 'loading');
     },

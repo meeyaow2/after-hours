@@ -40,7 +40,6 @@ html:not(.three-ready) .shelves[inert]{visibility:hidden}
 .flat-disc{position:absolute;inset:2%;border-radius:50%;background:conic-gradient(from 20deg,#0000 0 8%,#ffffff1c 13%,#0000 19% 57%,#ffffff17 63%,#0000 69%),repeating-radial-gradient(circle,#0c0c0d 0 1px,#1a1a1b 1.6px 2.4px);opacity:0;transform:scale(1.12);transition:opacity .5s,transform .5s}
 .flat-disc.landed{opacity:1;transform:none}
 .flat-label{position:absolute;inset:33.5%;border-radius:50%}
-.flat-label.house{background:radial-gradient(circle,#0000 0 62%,#6a4a32 63% 64%,#0000 65%),#d9c8a8!important}
 .flat-label::after{content:"";position:absolute;inset:calc(50% - 3px);border-radius:50%;background:#d9d5cc}
 .flat-disc.spinning .flat-label{animation:turn 1.8s linear infinite}
 @keyframes turn{to{transform:rotate(1turn)}}

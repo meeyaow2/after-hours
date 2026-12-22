@@ -6,10 +6,10 @@ After Hours is an interactive, first-person listening room. Instead of choosing 
 
 ## Principles
 
-- **Physical first.** A sleeve comes off the shelf, the disc leaves the sleeve, and the disc lands on the spindle. The label always matches what is in the grooves.
+- **Physical first.** A sleeve comes off the shelf, the disc leaves the sleeve, and the disc lands on the spindle. The label always matches the cover.
 - **Nothing snaps.** A record's whole journey depends on one number, so turning back halfway runs the same path in reverse.
 - **The machine tells the truth.** The platter turns and the needle drops only while a song is really playing. The arm moves inwards with the song. If the music can't load, the page says so and the turntable stays still.
-- **Say what is playing.** The site doesn't hold the songs on its sleeves. The player names the house record that is really playing and says so plainly. The album's label appears on the disc only for a visitor's own copy.
+- **Every record is its own song.** The sleeve, the centre label and the music always belong together. Without the song, the turntable stays still and the player says what it needs. Nothing else is played in its place.
 - **Leave without stopping.** Going back to the shelves keeps the music on. Only Stop, or another record, ends it.
 - **No surprises.** Nothing plays until someone presses play. Room sound is off until asked for.
 

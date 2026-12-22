@@ -4,10 +4,9 @@ export function createFlatRoom({ onSeated }) {
   const label = document.getElementById('label');
   const arm = document.getElementById('tonearm');
   const art = i => document.querySelector(`.sleeve[data-record="${i}"] .art`);
-  let current = -1, seated = false, timer = 0, ownCopy = () => false;
+  let current = -1, seated = false, timer = 0;
 
   function paintLabel() {
-    label.classList.toggle('house', current >= 0 && !ownCopy(current));
     const img = current >= 0 && art(current).querySelector('img:not([hidden])');
     const button = art(Math.max(0, current)).parentElement;
     label.style.background = img ? `center/cover url("${img.src}")` : button.style.getPropertyValue('--art');
@@ -32,7 +31,6 @@ export function createFlatRoom({ onSeated }) {
       arm.classList.toggle('down', state === 'playing');
       arm.classList.toggle('cued', state === 'paused');
     },
-    setOwnCopies(test) { ownCopy = test; if (current >= 0) paintLabel(); },
     setCover() { if (current >= 0) requestAnimationFrame(paintLabel); },
     setView() {}, setInset() {}, setHover() {}, setFocus() {}, press() {}, refresh() {}, setAtmosphere() {}, setLamp() {}, warmCup() {},   // css/flat.css draws these
   };

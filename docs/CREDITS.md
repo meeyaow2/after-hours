@@ -10,13 +10,13 @@
 | Pictures of the room (`assets/stills/`) | Taken from the 3D room by `tools/make-stills.mjs` | Original |
 | Views through the window, plaster and linen | Drawn in code for this project | Original |
 | Room sound | Generated in the browser by `js/ambience.js`; no recordings | Original |
-| House records and background jazz (`assets/music/`) | U.S. Army Blues and Airmen of Note, see below | Public domain, credited in the Sound panel |
+| Background jazz (`assets/music/`) | U.S. Army Blues and Airmen of Note, see below | Public domain, credited in the Sound panel |
 | Album artwork | Apple's image server; linked, not hosted | Belongs to the artists and labels. Needs a decision, see [`MUSIC.md`](MUSIC.md) |
-| Songs in `assets/audio/` | Commercial recordings | **No licence on record. No longer used by the page. Needs a decision, see [`MUSIC.md`](MUSIC.md).** |
+| Songs in `assets/audio/` | Commercial recordings | **No licence on record. Play only on your own computer. Needs a decision, see [`MUSIC.md`](MUSIC.md).** |
 
 The two `.mp4` files in `assets/audio/` are 912 bytes each, contain no music and are not used.
 
-## House records
+## Background jazz
 
 | Piece | Composer | Band and recording | Licence shown at the source |
 | --- | --- | --- | --- |

@@ -68,10 +68,7 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     scene.add(disc.group);
     return disc;
   });
-  // A record playing the house music carries the house label, never the album's.
-  const house = houseLabel();
-  let ownCopy = () => false;
-  const setLabel = (disc, i) => { disc.label.map = ownCopy(i) ? covers[i] : house; };
+  const setLabel = (disc, i) => { disc.label.map = covers[i]; };   // the album's own artwork
   const seat = SEAT.clone().add(DECK_POSITION);
   const flights = createChoreography({ sleeves, discs, seat, turn: SLEEVE_TURN, onSeated: i => { if (!restoring) on.onSeated?.(i); } });
 
@@ -508,12 +505,6 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
       restoring = false;
       invalidate();
     },
-    /* Says which records play the visitor's own copy, and so show its label. */
-    setOwnCopies(test) {
-      ownCopy = test;
-      for (const d of discs) if (d.index >= 0) setLabel(d, d.index);
-      invalidate();
-    },
     fetch: i => { focused = hover = -1; invalidate(); return flights.fetch(i, setLabel); },
     putBack: () => { flights.putBack(); invalidate(); },
     seated: () => flights.seated(),
@@ -527,25 +518,4 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     sleeveRects, propRects, setAtmosphere, setLamp, warmCup,
     debug: { room, weather, draw, area, get softness() { return softness; }, set softness(v) { softness = v; }, get light() { return light; }, get lamp() { return lamp; }, get fading() { return !!fade; }, THREE, renderer, scene, camera, sleeves, discs, flights, turntable, stats, invalidate, frame, advance(ms) { for (; ms > 0; ms -= 16) step(.016); invalidate(); }, get blend() { return blend; } },
   };
-}
-
-/* The label on every record that plays the house music. */
-function houseLabel() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 512;
-  const p = c.getContext('2d');
-  p.fillStyle = '#d9c8a8'; p.fillRect(0, 0, 512, 512);
-  p.strokeStyle = '#6a4a32'; p.lineWidth = 2;
-  for (const r of [238, 230]) { p.beginPath(); p.arc(256, 256, r, 0, Math.PI * 2); p.stroke(); }
-  p.fillStyle = '#3a2618'; p.textAlign = 'center';
-  p.font = '500 62px "Cormorant Garamond", Georgia, serif';
-  p.fillText('after hours', 256, 172);
-  p.font = '500 21px "DM Sans", Arial, sans-serif';
-  p.letterSpacing = '4px';
-  p.fillText('HOUSE RECORD', 258, 356);
-  p.fillText('33', 258, 392);
-  const texture = new THREE.CanvasTexture(c);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
 }

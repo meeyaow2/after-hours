@@ -1,4 +1,4 @@
-import { RECORDS, MUSIC, recordId } from './catalogue.js';
+import { RECORDS, MUSIC, recordId, recordFor } from './catalogue.js';
 import { settings, save } from './settings.js';
 import { createRecordPlayer, createJazz, volumeIsAdjustable } from './playback.js';
 import { createFlatRoom } from './flat.js';
@@ -112,16 +112,17 @@ function setCover(i, url) {
 const player = createRecordPlayer(progressOnly => (progressOnly === true ? progress() : render()));
 const jazz = createJazz(renderSound);
 const library = createLibrary();
-const hasCopy = i => library.has(recordId(RECORDS[i]));
 const ambience = createAmbience({ scene: atmosphere, volume: settings.roomVolume, onChange: renderSound });
 
-/* What a record plays: the visitor's own copy of the song or, without one, a
-   house record. The player always names the music, not the sleeve. */
+/* Every record plays its own song and nothing else: the visitor's own copy or,
+   while the site runs on your computer, the file in assets/audio. Without either
+   it stays silent. ?songs=off shows what the public would get. */
+const ON_THIS_COMPUTER = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && params.get('songs') !== 'off';
 function sourceFor(i) {
-  const { song, artist } = RECORDS[i], copy = library.get(recordId(RECORDS[i]));
+  const { song, artist, file } = RECORDS[i], copy = library.get(recordId(RECORDS[i]));
   if (copy) return { kind: 'own', title: song, artist, file: copy.name, url: copy.url };
-  const { name, artist: by, url } = MUSIC[i % MUSIC.length];
-  return { kind: 'house', title: name, artist: by, url };
+  if (ON_THIS_COMPUTER) return { kind: 'project', title: song, artist, file, url: `assets/audio/${encodeURIComponent(file)}` };
+  return { kind: 'none', title: song, artist };
 }
 
 function choose(i) {
@@ -171,8 +172,8 @@ function leave() {
 
 function onSeated(i) {
   if (i !== loaded) return;
-  const { title, artist, kind } = player.source;
-  if (wantsPlay) { wantsPlay = false; startRecord(); } else announce(kind === 'own' ? `Your copy of ${title} is on the turntable.` : `On the turntable: a house record, ${title} by ${artist}.`);
+  const { title, artist, url } = player.source;
+  if (wantsPlay) { wantsPlay = false; startRecord(); } else announce(`On the turntable: ${title} by ${artist}.${url ? '' : ' It needs your own copy to play.'}`);
   render();
 }
 
@@ -180,6 +181,13 @@ function onSeated(i) {
 async function startRecord() {
   if (loaded < 0) return;
   if (!room.seated()) { wantsPlay = true; render(); return; }
+  if (!player.source.url) {                  // nothing to play, so offer the way to add it
+    minimised = false;
+    if (view !== 'deck') goTo('deck', { focus: false }); else render();
+    $('addCopy').focus({ preventScroll: true });
+    announce(`${player.source.title} needs your own copy to play.`);
+    return;
+  }
   if (player.status === 'playing') { player.pause(); announce('Paused.'); return; }
   if (await player.play()) { jazz.recordStarted(); announce(`Playing ${player.source.title} by ${player.source.artist}.`); }
 }
@@ -212,9 +220,27 @@ async function removeCopy() {
   if (loaded === i) $('copyNote').textContent = 'Removed from this browser. Your original file is untouched.';
   copiesChanged(i);
 }
+/* One file goes on the record in hand. Several are matched to records by name. */
+async function addCopies(files) {
+  if (files.length === 1) return addCopy(files[0]);
+  const tell = text => { $('copyNote').textContent = text; };
+  tell(`Opening ${files.length} files…`);
+  const left = [], added = new Set();
+  let visit = false;
+  for (const file of files) {
+    const i = recordFor(file.name), result = i < 0 ? 'unknown' : await library.add(recordId(RECORDS[i]), file);
+    if (result === 'unknown' || result === 'unplayable') left.push(file.name); else added.add(i);
+    visit ||= result === 'visit';
+  }
+  const names = left.length > 3 ? `${left.slice(0, 3).join(', ')} and ${left.length - 3} more` : left.join(', ');
+  tell([
+    added.size && `${added.size} of ${RECORDS.length} records added. ${visit ? 'This browser keeps them for this visit only.' : 'They stay on this device.'}`,
+    left.length && `Not added: ${names}. Take the record first, then add its file alone.`,
+  ].filter(Boolean).join(' '));
+  if (added.has(loaded)) copiesChanged(loaded);
+}
 function copiesChanged(i) {
   if (loaded === i) { wantsPlay = false; player.load(sourceFor(i)); jazz.recordStopped(); }
-  room.setOwnCopies(hasCopy);
   render();
 }
 
@@ -222,7 +248,7 @@ function copiesChanged(i) {
 const clockTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const STATUS = {
   loading: 'Loading…', ready: 'Ready to play', playing: 'Playing', paused: 'Paused, needle lifted', ended: 'Side finished',
-  error: 'The music stopped loading. Check your connection, then press play.',
+  error: 'The music stopped loading. Check your connection, then press play.', missing: 'Needs your own copy to play',
 };
 function render() {
   if (!room) return;
@@ -239,19 +265,21 @@ function render() {
   $('shelves').inert = onDeck;
   buttons.forEach((b, i) => { if (i === loaded) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   if (has) {
-    const { title, artist, kind, file } = player.source, house = kind === 'house';
+    const { title, artist, kind, file } = player.source;
     $('song').textContent = $('nowSong').textContent = title;
     $('artist').textContent = artist;
     const text = !room.seated() ? (wantsPlay ? 'Plays as soon as it lands' : 'On its way to the turntable')
-      : status === 'error' && !house ? 'This file could not be played.' : STATUS[status] || '';
+      : status === 'error' && kind === 'own' ? 'This file could not be played.' : STATUS[status] || '';
     $('playerStatus').textContent = text;
-    $('nowState').textContent = status === 'error' ? 'Could not load' : house ? `House record. ${text}` : text;
-    $('kind').textContent = house ? 'House record' : 'Your copy';
-    $('sleeveText').textContent = house
-      ? `${record.song} by ${record.artist} isn't on this site, so this sleeve holds a house record.`
-      : `Playing from your file, ${file}.`;
-    $('addCopy').textContent = house ? 'Add your own copy' : 'Change file';
-    $('removeCopy').hidden = house;
+    $('nowState').textContent = status === 'error' ? 'Could not load' : text;
+    $('kind').textContent = record.album === title ? '' : `From ${record.album}`;
+    $('sleeveText').textContent = {
+      own: `Playing from your file, ${file}.`,
+      project: 'Playing the project\'s file, on this computer only.',
+      none: 'Add your own copy, or choose files for several records at once. They stay on this device.',
+    }[kind];
+    $('addCopy').textContent = kind === 'own' ? 'Change file' : 'Add your own copy';
+    $('removeCopy').hidden = kind !== 'own';
     $('listen').href = `https://open.spotify.com/${record.spotify}`;
     $('listen').setAttribute('aria-label', `Listen on Spotify: ${record.song}, opens in a new tab`);
     $('nowOpen').setAttribute('aria-label', `Open the player for ${title}`);
@@ -368,7 +396,7 @@ $('localSeek').addEventListener('pointerdown', () => { seeking = true; });
 addEventListener('pointerup', () => { seeking = false; });
 $('localSeek').addEventListener('input', e => { player.seek(e.target.value / 1000); room.refresh(); });
 $('addCopy').addEventListener('click', () => $('copyFile').click());
-$('copyFile').addEventListener('change', e => { const [file] = e.target.files; e.target.value = ''; if (file && loaded >= 0) addCopy(file); });
+$('copyFile').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; if (files.length && loaded >= 0) addCopies(files); });
 $('removeCopy').addEventListener('click', removeCopy);
 $('masterVolume').addEventListener('input', e => player.setVolume(e.target.value / 100));
 $('muteVolume').addEventListener('click', () => player.toggleMute());
@@ -431,7 +459,6 @@ function enter(next) {
   document.getElementById('world3d')?.classList.toggle('at-once', waiting() && view === 'shelves');
   document.documentElement.classList.remove('waiting');
   document.documentElement.classList.toggle('three-ready', room.kind === '3d');
-  room.setOwnCopies(hasCopy);
   room.setView(view);
   if (loaded >= 0) {
     room.restore(loaded);
@@ -466,7 +493,10 @@ async function open() {
     addEventListener('resize', () => { if (waiting()) showStill(); });
   }
   const timer = setTimeout(lift, flat ? 0 : Math.max(0, VEIL - performance.now()));
-  library.open().then(() => { room.setOwnCopies(hasCopy); render(); });
+  library.open().then(() => {
+    if (loaded >= 0 && ['missing', 'loading', 'ready'].includes(player.status) && library.has(recordId(RECORDS[loaded]))) player.load(sourceFor(loaded));
+    render();
+  });
   if (params.get('covers') !== 'own') loadCovers(RECORDS, setCover);
   if (!flat) {
     try {

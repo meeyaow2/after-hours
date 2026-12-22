@@ -1,4 +1,4 @@
-import { test, expect, open, record, seated, status, takeOverClock, tone } from './helpers.mjs';
+import { test, expect, open, record, seated, status, takeOverClock } from './helpers.mjs';
 
 test('shelves, records and camera keep the approved composition', async ({ page }) => {
   await open(page);
@@ -13,7 +13,7 @@ test('shelves, records and camera keep the approved composition', async ({ page 
 });
 
 for (const half of [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]]) {
-  test(`records ${half[0] + 1} to ${half[5] + 1} can be clicked, and carry the house label`, async ({ page }) => {
+  test(`records ${half[0] + 1} to ${half[5] + 1} can be clicked, and carry their own album's label`, async ({ page }) => {
     await open(page);
     for (const i of half) {
       const box = await record(page, i).boundingBox();
@@ -24,26 +24,12 @@ for (const half of [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]]) {
         const disc = discs.find(d => d.index === i);
         return { current: flights.current, visible: flights.visibleDiscs(), album: disc.label.map === sleeves[i].material[4].map };
       }, i);
-      expect(r).toEqual({ current: i, visible: [i], album: false });
+      expect(r).toEqual({ current: i, visible: [i], album: true });
       await page.keyboard.press('Escape');
       await expect(page.locator('#game')).toHaveAttribute('data-view', 'shelves');
     }
   });
 }
-
-test("the album's own label appears only on the visitor's own copy", async ({ page }) => {
-  await open(page);
-  await record(page, 2).click();
-  await seated(page);
-  const album = () => page.evaluate(() => { const { discs, sleeves } = afterHours.room.debug; return discs.find(d => d.index === 2).label.map === sleeves[2].material[4].map; });
-  expect(await album()).toBe(false);
-  await page.locator('#copyFile').setInputFiles(tone('birds.wav'));
-  await expect(page.locator('#kind')).toHaveText('Your copy');
-  expect(await album()).toBe(true);
-  await page.locator('#removeCopy').click();
-  await expect(page.locator('#kind')).toHaveText('House record');
-  expect(await album()).toBe(false);
-});
 
 for (const [width, height] of [[1440, 900], [900, 1100]]) {
   test(`the opening still lines up with the 3D room at ${width}px`, async ({ page }) => {

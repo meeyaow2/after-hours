@@ -3,6 +3,7 @@ import { test, expect, open, record, seated, status, tone } from './helpers.mjs'
 
 /* The flat room and everything around the scene. Runs in all three engines. */
 const FLAT = '?view=flat';
+const HOSTED = '?view=flat&songs=off';                 // as anywhere but this computer
 const audible = async page => page.evaluate(() => new Audio().canPlayType('audio/mpeg') !== '');
 
 test('without WebGL the flat room opens and every record can be taken', async ({ page }) => {
@@ -15,7 +16,7 @@ test('without WebGL the flat room opens and every record can be taken', async ({
   for (let i = 0; i < 12; i++) {
     await record(page, i).click();
     await seated(page);
-    await expect(page.locator('#sleeveText')).toContainText(`${await record(page, i).locator('strong').textContent()} by`);
+    await expect(page.locator('#song')).toHaveText(await record(page, i).locator('strong').textContent());
     await page.locator('#back').click();
   }
 });
@@ -61,7 +62,7 @@ test('music carries on at the shelves until stopped or swapped', async ({ page }
   await page.locator('#nowStart').click();
   await expect.poll(() => status(page)).toBe('playing');
   await record(page, 7).click();
-  await expect(page.locator('#sleeveText')).toContainText('Someone Like You by Adele');
+  await expect(page.locator('#song')).toHaveText('Someone Like You');
   expect(await page.evaluate(() => afterHours.player.audio.paused)).toBe(true);
 });
 
@@ -90,29 +91,70 @@ test('record and jazz volumes are separate, and jazz yields as chosen', async ({
   await expect(page.locator('#jazzWhen')).toHaveValue('pause');
 });
 
-test('the player names the music that is playing, never the song on the sleeve', async ({ page }) => {
+const SONGS = [
+  ["When I Was Your Man", 'Bruno Mars', 'bruno-mars-when-i-was-your-man.mp3'], ['LIMBO', 'keshi', 'keshi-limbo.mp3'],
+  ['BIRDS OF A FEATHER', 'Billie Eilish', 'Billie-Eilish-birds-of-a-feather.mp3'], ['Easy On Me', 'Adele', 'Adele-Easy-On-Me.mp3'],
+  ['Die With A Smile', 'Lady Gaga and Bruno Mars', 'bruno-mars-lady-gaga-Die-With-A-Smile.mp3'], ['Soft Spot', 'keshi', 'keshi-Soft-Spot.mp3'],
+  ['ocean eyes', 'Billie Eilish', 'ocean-eyes.mp3'], ['Someone Like You', 'Adele', 'adele-someone-like-you.mp3'],
+  ['Is It A Crime?', 'No Guidnce', 'no-guidance-is-it-a-crime.mp3'], ['Test Of Time', 'OSA', 'Test Of Time.mp3'],
+  ['Heartbreak Anniversary', 'GIVĒON', 'GIVĒON- Heartbreak-Anniversary.mp3'], ['SLOW DANCING IN THE DARK', 'Joji', 'Joji - SLOW DANCING IN THE DARK.mp3'],
+];
+test('on this computer every record plays its own song, and its label wears its own cover', async ({ page }) => {
   await open(page, FLAT);
-  for (let i = 0; i < 12; i++) {
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  for (const [i, [song, artist, file]] of SONGS.entries()) {
     await record(page, i).click();
     await seated(page);
-    const said = await page.evaluate(async i => {
-      const { RECORDS, MUSIC } = await import('/js/catalogue.js'), { source } = afterHours.player, text = id => document.getElementById(id).textContent;
-      return { kind: text('kind'), title: text('song'), artist: text('artist'), licensed: MUSIC.some(m => m.name === source.title && m.artist === source.artist && m.url === source.url), song: RECORDS[i].song, singer: RECORDS[i].artist, source };
-    }, i);
-    expect(said).toMatchObject({ kind: 'House record', title: said.source.title, artist: said.source.artist, licensed: true });
-    expect([said.title, said.artist]).not.toEqual([said.song, said.singer]);
-    await expect(page.locator('#sleeveText')).toHaveText(`${said.song} by ${said.singer} isn't on this site, so this sleeve holds a house record.`);
-    await expect(page.locator('#listen')).toHaveAttribute('href', /^https:\/\/open\.spotify\.com\/(track|album)\/\w+$/);
-    await expect(page.locator('#live')).toContainText(`a house record, ${said.source.title}`);
+    await expect(page.locator('#song')).toHaveText(song);
+    await expect(page.locator('#artist')).toHaveText(artist);
+    await page.locator('#start').click();
+    await expect.poll(() => status(page), song).toBe('playing');
+    expect(decodeURIComponent(await page.evaluate(() => afterHours.player.audio.src))).toMatch(new RegExp(`/assets/audio/${file.replace(/[.?]/g, '\\$&')}$`));
+    expect(await page.evaluate(() => afterHours.jazz.playing)).toBe(false);
+    await page.locator('#stop').click();
     await page.locator('#back').click();
   }
   await expect(page.locator('iframe')).toHaveCount(0);
 });
 
+test('away from this computer a record is silent until its own copy is added, and never asks for the project files', async ({ page }) => {
+  const asked = [];
+  page.on('request', r => asked.push(r.url()));
+  await open(page, HOSTED);
+  for (const [i, [song, artist]] of SONGS.entries()) {
+    await record(page, i).click();
+    await seated(page);
+    await expect(page.locator('#song')).toHaveText(song);
+    await expect(page.locator('#artist')).toHaveText(artist);
+    await expect(page.locator('#playerStatus')).toHaveText('Needs your own copy to play');
+    await page.locator('#start').click();
+    await expect(page.locator('#addCopy')).toBeFocused();
+    await expect(page.locator('#vinyl')).not.toHaveClass(/spinning/);
+    await page.locator('#stop').click();
+    expect(await status(page)).toBe('missing');
+    await page.locator('#back').click();
+  }
+  expect(asked.filter(u => /assets\/(audio|music)\//.test(u))).toEqual([]);
+});
+
+test('several files at once find their own records by name', async ({ page }) => {
+  await open(page, HOSTED);
+  await record(page, 0).click();
+  await seated(page);
+  await page.locator('#copyFile').setInputFiles([...SONGS.map(([, , file]) => tone(file, .5)), tone('holiday.wav', .5)]);
+  await expect(page.locator('#copyNote')).toHaveText('12 of 12 records added. They stay on this device. Not added: holiday.wav. Take the record first, then add its file alone.');
+  const names = await page.evaluate(async () => { const { RECORDS, recordId, recordFor } = await import('/js/catalogue.js');
+    return { held: RECORDS.map(r => afterHours.library.get(recordId(r)).name), other: ['03 Limbo.m4a', 'Giveon - Heartbreak Anniversary (Official Audio).mp3', 'billie eilish - OCEAN EYES.flac', 'timeless.mp3'].map(recordFor) }; });
+  expect(names).toEqual({ held: SONGS.map(([, , file]) => file), other: [1, 10, 6, -1] });
+  await expect(page.locator('#playerStatus')).toHaveText('Ready to play');
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('playing');
+});
+
 test('all the music comes from this site, with no accounts or outside players', async ({ page }) => {
   const asked = [];
   page.on('request', r => asked.push(r.url()));
-  await open(page, `${FLAT}&covers=own`);
+  await open(page, `${HOSTED}&covers=own`);
   await record(page, 0).click();
   await seated(page);
   await page.locator('#start').click();
@@ -121,43 +163,43 @@ test('all the music comes from this site, with no accounts or outside players', 
   await page.waitForTimeout(500);
   expect(asked.filter(u => !/^(http:\/\/127\.0\.0\.1|blob:|data:)/.test(u))).toEqual([]);
   expect(asked.filter(u => u.includes('/assets/audio/'))).toEqual([]);
+  expect(asked.some(u => u.includes('/assets/music/')), 'background jazz').toBe(true);
   const credits = await page.evaluate(async () => { const { MUSIC } = await import('/js/catalogue.js'); return MUSIC.every(m => m.licence && m.source && document.getElementById('soundPanel').textContent.includes(m.name)); });
   expect(credits).toBe(true);
 });
 
 test("a visitor's own file plays, stays on the device, is remembered and can be removed", async ({ page }) => {
-  await open(page, FLAT);
+  await open(page, HOSTED);
   await record(page, 3).click();
   await seated(page);
   const sent = [];
   page.on('request', r => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`.trim()));
   await page.locator('#copyFile').setInputFiles(tone('my easy on me.wav'));
   await expect(page.locator('#copyNote')).toHaveText('Added. It stays on this device.');
-  await expect(page.locator('#kind')).toHaveText('Your copy');
+  await expect(page.locator('#playerStatus')).toHaveText('Ready to play');
   await expect(page.locator('#song')).toHaveText('Easy On Me');
   await expect(page.locator('#sleeveText')).toHaveText('Playing from your file, my easy on me.wav.');
   await page.locator('#start').click();
   await expect.poll(() => status(page)).toBe('playing');
   expect(await page.evaluate(() => afterHours.player.audio.src)).toMatch(/^blob:/);
-  // The house record it replaced may still be arriving. Nothing else is asked for.
-  expect(sent.filter(r => !/^GET (blob:\S+|http:\/\/127\.0\.0\.1:\d+\/assets\/music\/[a-z-]+\.mp3)$/.test(r))).toEqual([]);
+  expect(sent.filter(r => !/^GET blob:\S+$/.test(r))).toEqual([]);
   await page.locator('#back').click();
   await record(page, 4).click();
-  await expect(page.locator('#kind')).toHaveText('House record');       // only the record it was added to
+  await expect(page.locator('#playerStatus')).toHaveText('Needs your own copy to play');       // only the record it was added to
   await page.reload();
   await expect(page.locator('#game')).toHaveClass(/scene-settled/);
   await expect.poll(() => page.evaluate(() => afterHours.library.has('Adele / Easy On Me'))).toBe(true);
   await record(page, 3).click();
-  await expect(page.locator('#kind')).toHaveText('Your copy');
+  await expect(page.locator('#playerStatus')).toHaveText('Ready to play');
   await seated(page);
   await page.locator('#start').click();                                 // still plays after a reload
   await expect.poll(() => status(page)).toBe('playing');
   await page.locator('#removeCopy').click();
-  await expect(page.locator('#kind')).toHaveText('House record');
+  await expect(page.locator('#playerStatus')).toHaveText('Needs your own copy to play');
   await expect(page.locator('#removeCopy')).toBeHidden();
   await page.reload();
   await record(page, 3).click();
-  await expect(page.locator('#kind')).toHaveText('House record');
+  await expect(page.locator('#playerStatus')).toHaveText('Needs your own copy to play');
   // Reloading fetches the site and looks up covers. Nothing is uploaded, and
   // nothing asked for outside the browser mentions the file.
   const outside = sent.filter(r => !/^GET blob:/.test(r));
@@ -173,11 +215,11 @@ test('a file the browser cannot play is refused, and the record on the platter i
   await page.locator('#copyFile').setInputFiles({ name: 'notes.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('not music at all') });
   await expect(page.locator('#copyNote')).toContainText("This browser can't play notes.mp3");
   await expect(page.locator('#song')).toHaveText(before);
-  await expect(page.locator('#kind')).toHaveText('House record');
+  await expect(page.locator('#playerStatus')).toHaveText('Ready to play');
 });
 
 test('if the music cannot load, the turntable stays still and says why', async ({ page }) => {
-  await page.route('**/assets/music/**', r => r.fulfill({ status: 404, body: '' }));
+  await page.route('**/assets/audio/**', r => r.fulfill({ status: 404, body: '' }));
   await open(page, FLAT);
   await record(page, 9).click();
   await expect(page.locator('#playerStatus')).toContainText('The music stopped loading');
@@ -195,7 +237,7 @@ test('keyboard: browse, take, return, and focus follows', async ({ page, browser
   await page.keyboard.press('Enter');
   await expect(page.locator('#song')).toBeFocused();
   await seated(page);
-  await expect(page.locator('#live')).toContainText('On the turntable: a house record');
+  await expect(page.locator('#live')).toContainText('On the turntable: Someone Like You by Adele.');
   if (browserName !== 'webkit') {                              // Safari tabs to buttons only when set to
     await page.keyboard.press('Tab');
     await expect(page.locator('#minimise')).toBeFocused();

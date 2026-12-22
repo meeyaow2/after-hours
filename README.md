@@ -17,6 +17,7 @@ Then open http://127.0.0.1:4173. Opening `index.html` as a file won't work, beca
 These help when reviewing:
 
 - `?atmosphere=golden-hour`, `rainy-night`, `midnight-sessions` or `slow-mornings` opens in that light, whatever was chosen last.
+- `?songs=off` ignores `assets/audio/`, as the public site does.
 - `?covers=own` shows sleeves drawn for this project instead of album artwork.
 - `?cup=off` leaves the coffee cup out.
 - `?view=flat` shows the room that visitors without WebGL get.
@@ -36,7 +37,7 @@ npm test
 ```
 
 - `tests/scene.spec.mjs` covers the 3D room: shelf layout, picking every record, labels, motion, swaps, the tonearm, atmospheres, the lamp, partial redraws, the opening still and its handover, and lost graphics.
-- `tests/interface.spec.mjs` covers everything around it: playback, naming the music that is really playing, visitors' own files, sound, atmosphere choice, keyboard, Quiet mode, layout from 320 to 1920 pixels, the flat room and accessibility rules.
+- `tests/interface.spec.mjs` covers everything around it: playback, each record playing its own song, visitors' own files, sound, atmosphere choice, keyboard, Quiet mode, layout from 320 to 1920 pixels, the flat room and accessibility rules.
 
 Tests run on every push except to `main`, and on pull requests. Firefox and WebKit run the interface tests only.
 
@@ -68,6 +69,6 @@ Design decisions are in [`DESIGN_NOTES.md`](DESIGN_NOTES.md). The audit and phas
 
 ## Music
 
-The site plays public domain jazz from `assets/music/`, and visitors can add their own files, which never leave their device. It needs no account or streaming service.
+Each record plays its own song. On your own computer that is the file in `assets/audio/`. Anywhere else, visitors add their own copies, which never leave their device. Background jazz is separate and comes from `assets/music/`. No account or streaming service is needed.
 
-`assets/audio/` still holds full commercial recordings that the page no longer uses. [`docs/MUSIC.md`](docs/MUSIC.md) lists them, says where else they can be downloaded, and proposes what to do about them and the album artwork.
+The songs in `assets/audio/` have no licence on record. [`docs/MUSIC.md`](docs/MUSIC.md) covers what that means before publishing.
