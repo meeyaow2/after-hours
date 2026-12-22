@@ -132,6 +132,7 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   const sent = [];
   page.on('request', r => sent.push(`${r.method()} ${r.url()}`));
   await page.locator('#copyFile').setInputFiles(tone('my easy on me.wav'));
+  await expect(page.locator('#copyNote')).toHaveText(/^Added/);
   await expect(page.locator('#kind')).toHaveText('Your copy');
   await expect(page.locator('#song')).toHaveText('Easy On Me');
   await expect(page.locator('#sleeveText')).toHaveText('Playing from your file, my easy on me.wav.');

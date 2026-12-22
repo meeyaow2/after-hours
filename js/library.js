@@ -55,7 +55,9 @@ export function createLibrary() {
       if (!ok) return 'unplayable';
       hold(id, file.name, file);
       try {
-        await wait((await store('readwrite')).put({ name: file.name, blob: file }, id));
+        // Some browsers never answer when storage is off, so don't wait for ever.
+        const saving = store('readwrite').then(files => wait(files.put({ name: file.name, blob: file }, id)));
+        await Promise.race([saving, new Promise((_, reject) => setTimeout(reject, 5000, new Error('Storage did not answer')))]);
         return 'kept';
       } catch { return 'visit'; }
     },
