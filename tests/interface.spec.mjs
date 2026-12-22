@@ -141,6 +141,19 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
     audio.src = data;
   }), `data:audio/wav;base64,${tone('x.wav').buffer.toString('base64')}`);
   console.log(`this browser and a plain WAV file: ${native}`);
+  console.log('ways in: ' + JSON.stringify(await page.evaluate(async data => {
+    const bytes = await (await fetch(data)).arrayBuffer();
+    const go = (src, load) => new Promise(done => {
+      const audio = new Audio(); audio.preload = 'metadata';
+      const t = setTimeout(done, 5000, 'silent');
+      audio.onloadedmetadata = () => { clearTimeout(t); done('plays ' + audio.duration); };
+      audio.onerror = () => { clearTimeout(t); done(`error ${audio.error?.code} ${audio.error?.message}`); };
+      audio.src = src; if (load) audio.load();
+    });
+    const url = (type, F = Blob) => URL.createObjectURL(F === File ? new File([bytes], 'a.wav', { type }) : new Blob([bytes], { type }));
+    return { dataLoad: await go(data, true), wav: await go(url('audio/wav')), xwav: await go(url('audio/x-wav')), none: await go(url('')), file: await go(url('audio/wav', File)), fileLoad: await go(url('audio/wav', File), true),
+      types: ['audio/wav', 'audio/mpeg', 'audio/mp4'].map(t => new Audio().canPlayType(t)) };
+  }, `data:audio/wav;base64,${tone('x.wav').buffer.toString('base64')}`)));
   if (native !== 'plays') {
     await expect(page.locator('#copyNote')).toHaveText("This browser can't play my easy on me.wav. Try an MP3, M4A or WAV file.");
     await expect(page.locator('#kind')).toHaveText('House record');
