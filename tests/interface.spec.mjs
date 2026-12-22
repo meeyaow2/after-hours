@@ -130,7 +130,7 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   await record(page, 3).click();
   await seated(page);
   const sent = [];
-  page.on('request', r => sent.push(`${r.method()} ${r.url()}`));
+  page.on('request', r => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`.trim()));
   await page.locator('#copyFile').setInputFiles(tone('my easy on me.wav'));
   await expect(page.locator('#copyNote')).toHaveText('Added. It stays on this device.');
   await expect(page.locator('#kind')).toHaveText('Your copy');
@@ -151,13 +151,17 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   await seated(page);
   await page.locator('#start').click();                                 // still plays after a reload
   await expect.poll(() => status(page)).toBe('playing');
-  expect(sent.filter(r => !/^GET (blob:|http:\/\/127\.0\.0\.1)/.test(r))).toEqual([]);
   await page.locator('#removeCopy').click();
   await expect(page.locator('#kind')).toHaveText('House record');
   await expect(page.locator('#removeCopy')).toBeHidden();
   await page.reload();
   await record(page, 3).click();
   await expect(page.locator('#kind')).toHaveText('House record');
+  // Reloading fetches the site and looks up covers. Nothing is uploaded, and
+  // nothing asked for outside the browser mentions the file.
+  const outside = sent.filter(r => !/^GET blob:/.test(r));
+  expect(outside.length).toBeGreaterThan(0);
+  expect(outside.filter(r => !/^GET \S+$/.test(r) || /my\W*(20)?easy|\.wav/i.test(r))).toEqual([]);
 });
 
 test('a file the browser cannot play is refused, and the record on the platter is kept', async ({ page }) => {
