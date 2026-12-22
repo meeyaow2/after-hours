@@ -1,7 +1,7 @@
 /* The visitor's own music files. They are kept in this browser's storage
    (IndexedDB) and played from there. Nothing here makes a network request, so
    a file never leaves the device. */
-const DB = 'afterhours', STORE = 'copies';
+const DB = 'afterhours-own', STORE = 'copies';
 const wait = request => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
   request.onerror = request.onblocked = () => reject(request.error || new Error('Storage is busy'));
@@ -45,7 +45,7 @@ export function createLibrary() {
       try {
         const files = await store('readonly');
         const [ids, saved] = await Promise.all([wait(files.getAllKeys()), wait(files.getAll())]);
-        ids.forEach((id, i) => { if (!copies.has(id)) hold(id, saved[i].name, saved[i].blob); });
+        ids.forEach((id, i) => { if (!copies.has(id)) hold(id, saved[i].name, new Blob([saved[i].data], { type: saved[i].type })); });
       } catch { /* private window or blocked storage: files last for this visit */ }
     },
     /* Resolves to 'kept', 'visit' (this browser will not store it) or 'unplayable'. */
@@ -56,7 +56,9 @@ export function createLibrary() {
       hold(id, file.name, file);
       try {
         // Some browsers never answer when storage is off, so don't wait for ever.
-        const saving = store('readwrite').then(files => wait(files.put({ name: file.name, blob: file }, id)));
+        // The bytes, not the file itself, which Safari's private windows refuse.
+        const data = await file.arrayBuffer(), copy = { name: file.name, type: file.type, data };
+        const saving = store('readwrite').then(files => wait(files.put(copy, id)));
         await Promise.race([saving, new Promise((_, reject) => setTimeout(reject, 5000, new Error('Storage did not answer')))]);
         return 'kept';
       } catch { return 'visit'; }

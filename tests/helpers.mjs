@@ -4,12 +4,17 @@ export { expect };
 /* Every test runs offline and fails on any uncaught page error. The site hosts
    all the music it plays, so nothing depends on another website. */
 export const test = base.extend({
-  page: async ({ page }, use) => {
+  page: async ({ page }, use, info) => {
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     // Web addresses only: WebKit would also block blob: files, which are on the device.
     await page.route(url => /^https?:$/.test(url.protocol) && url.hostname !== '127.0.0.1', route => route.abort());
     await use(page);
+    if (info.status !== info.expectedStatus) console.log('sound when it failed: ' + await page.evaluate(async () => {
+      const say = a => ({ src: a.currentSrc.split('/').pop(), paused: a.paused, at: a.currentTime, ready: a.readyState, error: a.error && `${a.error.code} ${a.error.message}` });
+      const clock = new AudioContext(); clock.resume(); await new Promise(done => setTimeout(done, 1000));
+      return JSON.stringify({ record: say(afterHours.player.audio), jazz: say(afterHours.jazz.audio), clock: [clock.state, clock.currentTime] });
+    }).catch(e => e.message));
     expect(errors).toEqual([]);
   },
 });
