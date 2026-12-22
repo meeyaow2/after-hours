@@ -100,3 +100,6 @@ export const JAZZ = [
   { name: 'On the Cool Side', note: 'sax and trumpet', url: incompetech('On the Cool Side') },
   { name: 'Spy Glass', note: 'jazz ensemble', url: incompetech('Spy Glass') },
 ];
+
+/* ?source=spotify ignores the files above, to try the licensed way of playing. */
+if (new URLSearchParams(location.search).get('source') === 'spotify') for (const record of RECORDS) delete record.audio;

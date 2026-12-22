@@ -27,11 +27,25 @@
     <ul id="records"></ul>
   </section>
 
+  <div class="props" id="props"></div>
+
+  <div class="flat-window" aria-hidden="true"><i></i></div>
   <div class="flat-deck" id="flatDeck" aria-hidden="true">
     <div class="flat-plate"></div>
     <div class="flat-platter"><div class="flat-disc" id="vinyl"><span class="flat-label" id="label"></span></div></div>
     <div class="flat-arm" id="tonearm"><i></i></div>
   </div>
+
+  <section class="room" id="roomPanel" aria-label="Atmosphere" hidden>
+    <fieldset>
+      <legend>Atmosphere</legend>
+      <label class="mood"><input type="radio" name="atmosphere" value="golden-hour"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 15.5h15M5.5 15.5a4.5 4.5 0 019 0M10 4.5v3M3.6 8.3l1.9 1.6M16.4 8.3l-1.9 1.6"/></svg><span>Golden Hour</span></label>
+      <label class="mood"><input type="radio" name="atmosphere" value="rainy-night"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 11.5a3.3 3.3 0 01-.2-6.6 4.4 4.4 0 018.3 1 2.8 2.8 0 01-.3 5.6zM7 14.5l-.8 2.2M10.6 14.5l-.8 2.2M14.2 14.5l-.8 2.2"/></svg><span>Rainy Night</span></label>
+      <label class="mood"><input type="radio" name="atmosphere" value="midnight-sessions"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 12.2A6.8 6.8 0 018 3.7a6.8 6.8 0 108.2 8.5z"/></svg><span>Midnight Sessions</span></label>
+      <label class="mood"><input type="radio" name="atmosphere" value="slow-mornings"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.6v1.7M10 15.7v1.7M2.6 10h1.7M15.7 10h1.7M4.8 4.8L6 6M14 14l1.2 1.2M4.8 15.2L6 14M14 6l1.2-1.2"/></svg><span>Slow Mornings</span></label>
+    </fieldset>
+    <label class="switch"><span>Lamp</span><input id="lampSwitch" type="checkbox" role="switch"></label>
+  </section>
 
   <section class="player" id="player" aria-label="Turntable" hidden>
     <div class="player-head">
@@ -64,6 +78,7 @@
 
   <div class="dock">
     <button class="dock-button" id="soundToggle" type="button" aria-expanded="false" aria-controls="soundPanel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 14h12"/><circle cx="8" cy="6" r="2"/><circle cx="13" cy="14" r="2"/></svg><span>Sound</span></button>
+    <button class="dock-button" id="roomToggle" type="button" aria-expanded="false" aria-controls="roomPanel"><i id="roomIcon"></i><span class="label"><span class="sr-only">Atmosphere: </span><b id="roomName"></b></span></button>
     <div class="now" id="now" hidden>
       <button class="now-title" id="nowOpen" type="button"><strong id="nowSong"></strong><span id="nowState"></span></button>
       <button class="icon" id="nowStart" type="button" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M6 4h3v12H6zM11 4h3v12h-3z"/></svg></button>
@@ -74,20 +89,40 @@
 
   <section class="sound" id="soundPanel" aria-label="Sound" hidden>
     <div class="sound-row">
-      <h2>Background jazz</h2>
-      <button class="text-button" id="jazzToggle" type="button" aria-pressed="false">Play</button>
+      <h2 id="soundTitle" tabindex="-1">Speakers</h2>
+      <button class="text-button" id="muteAll" type="button" aria-pressed="false">Mute all</button>
     </div>
-    <label class="field">Track <select id="jazzTrack"></select></label>
-    <label class="field" id="jazzLevel">Volume <input id="jazzVolume" type="range" min="0" max="100"></label>
-    <label class="field">When a record plays
-      <select id="jazzWhen">
-        <option value="fade">Fade the jazz out</option>
-        <option value="pause">Pause it, then bring it back</option>
-        <option value="keep">Keep it going</option>
-      </select>
-    </label>
-    <p class="note" id="jazzState" role="status"></p>
-    <p class="note" id="volumeNote" hidden>This device sets volume with its own buttons.</p>
+    <div class="channel" id="recordChannel">
+      <h3>Record</h3>
+      <label class="field" id="mixRecordLevel"><span class="sr-only">Record </span>Volume <input id="mixRecord" type="range" min="0" max="100"></label>
+      <p class="note" id="recordState"></p>
+    </div>
+    <div class="channel">
+      <div class="sound-row">
+        <h3>Background jazz</h3>
+        <button class="text-button" id="jazzToggle" type="button" aria-pressed="false" aria-label="Play background jazz">Play</button>
+      </div>
+      <label class="field" id="jazzLevel"><span class="sr-only">Jazz </span>Volume <input id="jazzVolume" type="range" min="0" max="100"></label>
+      <label class="field">Track <select id="jazzTrack"></select></label>
+      <label class="field">When a record plays
+        <select id="jazzWhen">
+          <option value="fade">Fade the jazz out</option>
+          <option value="pause">Pause it, then bring it back</option>
+          <option value="keep">Keep it going</option>
+        </select>
+      </label>
+      <p class="note" id="jazzState" role="status"></p>
+    </div>
+    <div class="channel">
+      <div class="sound-row">
+        <h3>Room sound</h3>
+        <button class="text-button" id="ambienceToggle" type="button" aria-pressed="false" aria-label="Play room sound">Play</button>
+      </div>
+      <p class="note" id="ambienceName"></p>
+      <label class="field"><span class="sr-only">Room sound </span>Volume <input id="ambienceVolume" type="range" min="0" max="100"></label>
+    </div>
+    <p class="note" id="ambienceNote" hidden>Jazz and room sound wait while Spotify plays.</p>
+    <p class="note" id="volumeNote" hidden>This device sets record and jazz volume with its own buttons.</p>
     <p class="note">Jazz by Kevin MacLeod (<a href="https://incompetech.com" target="_blank" rel="noopener">incompetech.com</a>), <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
   </section>
 

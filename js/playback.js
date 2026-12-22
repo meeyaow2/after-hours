@@ -28,7 +28,8 @@ export function createRecordPlayer(onChange) {
   const audio = new Audio();
   audio.preload = 'metadata';
   const fade = fader(audio);
-  let index = -1, status = 'empty', muted = false;
+  let index = -1, status = 'empty', muted = false, silent = false;
+  let viaSpotify = false, remote = null, heard = { position: 0, duration: 0 };
   const level = () => (muted ? 0 : settings.recordVolume);
   const set = next => { if (status !== next) { status = next; onChange(); } };
 
@@ -38,7 +39,7 @@ export function createRecordPlayer(onChange) {
   audio.addEventListener('ended', () => set('ended'));
   audio.addEventListener('loadedmetadata', () => { if (status === 'loading') set(audio.paused ? 'ready' : 'loading'); onChange(); });
   audio.addEventListener('durationchange', onChange);
-  audio.addEventListener('error', () => { if (index >= 0 && audio.getAttribute('src')) set(audio.error?.code === 4 ? 'spotify' : 'error'); });
+  audio.addEventListener('error', () => { if (index >= 0 && audio.getAttribute('src')) { viaSpotify = audio.error?.code === 4; set(viaSpotify ? 'spotify' : 'error'); } });
 
   function rewind() { try { audio.currentTime = 0; } catch { /* not loaded yet */ } }
   return {
@@ -46,12 +47,24 @@ export function createRecordPlayer(onChange) {
     get index() { return index; },
     get status() { return status; },
     get muted() { return muted; },
-    get position() { return audio.currentTime || 0; },
-    get duration() { return Number.isFinite(audio.duration) ? audio.duration : 0; },
+    get viaSpotify() { return viaSpotify; },
+    get remote() { return !!remote; },
+    get position() { return viaSpotify ? heard.position : audio.currentTime || 0; },
+    get duration() { return viaSpotify ? heard.duration : Number.isFinite(audio.duration) ? audio.duration : 0; },
+    /* Spotify's player, once it is ready, and what it says it is doing. */
+    connect(controls) { remote = controls; onChange(); },
+    report(news) {
+      if (!viaSpotify) return;
+      heard = news;
+      const next = news.playing ? 'playing' : news.position > 0 && status !== 'spotify' ? 'paused' : status === 'playing' ? 'paused' : status;
+      if (next === status) onChange(true); else set(next);
+    },
     load(next) {
       audio.pause();
       index = next;
+      remote = null; heard = { position: 0, duration: 0 };
       const file = RECORDS[next].audio;
+      viaSpotify = !file;
       if (!file) { audio.removeAttribute('src'); audio.load(); status = 'spotify'; onChange(); return; }
       audio.src = file;
       audio.load();
@@ -59,7 +72,8 @@ export function createRecordPlayer(onChange) {
       onChange();
     },
     async play() {
-      if (index < 0 || status === 'spotify') return false;
+      if (remote) { remote.play(); return false; }   // counts as playing once Spotify confirms it
+      if (index < 0 || viaSpotify) return false;
       if (status === 'error') audio.load();
       if (volumeIsAdjustable) audio.volume = 0;
       try {
@@ -71,20 +85,23 @@ export function createRecordPlayer(onChange) {
         return false;
       }
     },
-    pause() { audio.pause(); },
+    pause() { if (remote) remote.pause(); else audio.pause(); },
     stop() {
-      if (index < 0 || status === 'spotify') return;
+      if (remote) { remote.pause(); remote.seek(0); heard = { ...heard, position: 0 }; set('spotify'); return; }
+      if (index < 0 || viaSpotify) return;
       audio.pause(); rewind();
       set(audio.readyState ? 'ready' : 'loading');
     },
     eject() {
-      audio.pause(); index = -1;
+      audio.pause(); index = -1; remote = null; viaSpotify = false;
       audio.removeAttribute('src'); audio.load();
       set('empty');
     },
-    seek(fraction) { if (this.duration) audio.currentTime = this.duration * fraction; },
-    setVolume(value) { save({ recordVolume: value }); muted = false; audio.muted = false; fade(value, 0); onChange(); },
-    toggleMute() { muted = !muted; audio.muted = muted; fade(level(), 0); onChange(); },
+    seek(fraction) { if (!this.duration) return; if (remote) remote.seek(this.duration * fraction); else audio.currentTime = this.duration * fraction; },
+    setVolume(value) { save({ recordVolume: value }); muted = false; audio.muted = silent; fade(value, 0); onChange(); },
+    /* Spotify can't be muted from here, so it pauses. */
+    silence(value) { silent = value; audio.muted = silent || muted; if (value && remote && status === 'playing') remote.pause(); },
+    toggleMute() { muted = !muted; audio.muted = muted || silent; fade(level(), 0); onChange(); },
   };
 }
 
@@ -121,13 +138,15 @@ export function createJazz(onChange) {
     get status() { return status; },
     get playing() { return status === 'playing' || status === 'loading'; },
     start,
+    silence(value) { audio.muted = value; },
     stop() { wanted = heldByRecord = false; audio.pause(); set('off'); },
     choose(track) { save({ jazzTrack: track }); const on = this.playing; source(); if (on) start(300); else onChange(); },
     setVolume(value) { save({ jazzVolume: value }); if (this.playing) fade(value, 0); onChange(); },
-    recordStarted() {
-      if (!this.playing || settings.whenRecordPlays === 'keep') return;
+    /* Spotify's music is not to be mixed with other sound, whatever the setting. */
+    recordStarted({ mustYield = false } = {}) {
+      if (!this.playing || (settings.whenRecordPlays === 'keep' && !mustYield)) return;
       wanted = false;
-      heldByRecord = settings.whenRecordPlays === 'pause';
+      heldByRecord = mustYield || settings.whenRecordPlays === 'pause';
       fade(0, heldByRecord ? 250 : 3500, () => audio.pause());
     },
     recordStopped() { if (heldByRecord) start(1500); },

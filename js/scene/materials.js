@@ -148,54 +148,51 @@ export function createMaterials() {
     vinylEdge: std({ color: 0x0a0a0b, roughness: 0.3 }),
     lamp: std({ color: 0x3a1206, emissive: 0xff5a1e, emissiveIntensity: 0, roughness: 0.35 }),
   };
-  m.cabinet = std({ color: 0x5a4a40, map: m.walnut.map, roughnessMap: m.walnut.roughnessMap, roughness: 0.95 });
-  // Only the turntable reflects the HDRI. The shelves keep their own lighting.
+  m.speakerWood = std({ color: 0x8d7a6c, map: m.walnut.map, roughnessMap: m.walnut.roughnessMap, roughness: 0.85 });
+  m.baffle = std({ color: 0x1c1a18, roughness: 0.72 });
+  m.paperCone = std({ color: 0x4a4038, roughness: 0.92, side: THREE.DoubleSide });
+  m.dustCap = std({ color: 0x39322c, roughness: 0.5 });
+  m.brass = std({ color: 0x9c7a45, roughness: 0.34, metalness: 1 });
+  m.cabinet = std({ color: 0x5a4a40, map: m.walnut.map, roughness: 0.66 });
+  // The turntable, speakers and lamp fittings reflect the HDRI. The shelves keep their own lighting.
   m.reflective = Object.values(m).filter(x => x !== m.cabinet);
   return m;
 }
 
-/* HDRIs (CC0, Poly Haven) are tinted per atmosphere, with one soft lamp added,
-   then prefiltered so metal and vinyl have a real room to reflect. */
-export function createEnvironment(renderer, materials) {
+/* Two HDRIs (CC0, Poly Haven) and one soft lamp, each with its own colour, are
+   prefiltered together so metal and vinyl have a real room to reflect. Colours
+   blend, so reflections change with the light and never pop. */
+export async function createEnvironment(renderer, materials) {
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const cache = new Map();
-  const stage = new THREE.Scene();
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(20, 32, 16),
-    new THREE.MeshBasicMaterial({ side: THREE.BackSide, toneMapped: false }),
-  );
-  const softbox = new THREE.Mesh(
-    new THREE.PlaneGeometry(7, 3.2),
-    new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }),
-  );
+  const load = name => new RGBELoader().loadAsync(asset(`hdri/${name}.hdr`)).then(t => { t.wrapS = THREE.RepeatWrapping; return t; }).catch(() => null);
+  const [apartment, hall] = await Promise.all([load('apartment'), load('hall')]);
+  const grey = new THREE.DataTexture(new Uint8Array([40, 40, 40, 255]), 1, 1);
+  grey.needsUpdate = true;
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, toneMapped: false, depthWrite: false,
+    uniforms: { a: { value: apartment || grey }, b: { value: hall || grey }, tintA: { value: new THREE.Color() }, tintB: { value: new THREE.Color() } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform sampler2D a, b; uniform vec3 tintA, tintB; varying vec2 vUv;
+      void main() { gl_FragColor = vec4(texture2D(a, vUv - vec2(.3501, 0.)).rgb * tintA + texture2D(b, vUv - vec2(.0955, 0.)).rgb * tintB, 1.); }`,
+  }));
+  const softbox = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.2), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false }));
   softbox.position.set(-7, 8, -9);
   softbox.lookAt(0, 0, 0);
-  stage.add(dome, softbox);
+  const stage = new THREE.Scene().add(dome, softbox);
   let target = null;
 
-  const load = name => {
-    if (!cache.has(name)) {
-      cache.set(name, new RGBELoader().loadAsync(asset(`hdri/${name}.hdr`)).catch(() => null));
-    }
-    return cache.get(name);
-  };
-
   return {
-    async apply({ hdri, tint, softbox: glow, softboxLevel, rotation = 0 }) {
-      const map = await load(hdri);
-      dome.material.map = map;
-      dome.material.color.set(tint).multiplyScalar(map ? 1 : 0.15);
-      dome.material.needsUpdate = true;
-      dome.rotation.y = rotation;
-      softbox.material.color.set(glow).multiplyScalar(softboxLevel);
+    bake({ apartment: a, hall: b, softbox: c }) {
+      dome.material.uniforms.tintA.value.copy(a);
+      dome.material.uniforms.tintB.value.copy(b);
+      softbox.material.color.copy(c);
       const next = pmrem.fromScene(stage, 0.015);
       for (const material of materials.reflective) {
         material.envMap = next.texture;
-        material.needsUpdate = !target;
+        if (!target) material.needsUpdate = true;
       }
       target?.dispose();
       target = next;
-      dispatchEvent(new Event('afterhours:invalidate'));
     },
     setIntensity(value) {
       for (const material of materials.reflective) material.envMapIntensity = value * (material === materials.vinyl ? 0.42 : 1);

@@ -5,6 +5,7 @@ import { createMaterials, createEnvironment } from './materials.js';
 import { createTurntable, createDisc, SEAT } from './turntable.js';
 import { createChoreography, TURN_TO_DECK } from './choreography.js';
 import { ATMOSPHERES, DEFAULT_ATMOSPHERE } from './atmospheres.js';
+import { VIEWS } from './window.js';
 
 const DECK_POSITION = new THREE.Vector3(0, 0.795, 2.4);
 const ease = t => t * t * (3 - 2 * t);
@@ -13,7 +14,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 /* Builds the 3D room. Throws if WebGL is unavailable; the caller then keeps the
    flat room. Callbacks: onRecord(i), onHover(i), onControl(name), onLeave(),
    onSeated(i), onLost(), getProgress(). */
-export async function createScene({ host, before, records, atmosphere, ...on }) {
+export async function createScene({ host, before, records, atmosphere, lampOn, cup, ...on }) {
   const canvas = document.createElement('canvas');
   canvas.id = 'world3d';
   canvas.setAttribute('aria-hidden', 'true');
@@ -32,7 +33,7 @@ export async function createScene({ host, before, records, atmosphere, ...on }) 
   const deck = { position: new THREE.Vector3(0, 3.2, 5.95), look: new THREE.Vector3(0, 1.05, 2.42), fov: 40 };
 
   const materials = createMaterials();
-  const room = createRoom(scene, materials.cabinet);
+  const room = createRoom(scene, materials, { cup });
   const turntable = createTurntable(materials);
   turntable.root.position.copy(DECK_POSITION);
   scene.add(turntable.root);
@@ -76,12 +77,18 @@ export async function createScene({ host, before, records, atmosphere, ...on }) 
   addEventListener('afterhours:invalidate', () => invalidate());
 
   /* ---------- Atmosphere ---------- */
-  const environment = createEnvironment(renderer, materials);
+  const environment = await createEnvironment(renderer, materials);
   const { lights } = room;
-  let light = null, fade = null;
+  const LIT = ['hemi', 'ambient', 'fill', 'sun', 'side', 'lamp', 'globe', 'strip', 'key'];
+  let light = null, fade = null, baked = null;
+  let lamp = 1, lampGoal = 1;                // 0 off, 1 on
+  const tinted = (color, level = 1) => (color ? new THREE.Color(color).multiplyScalar(level) : new THREE.Color(0, 0, 0));
   const parse = def => ({
     exposure: def.exposure, fog: def.fog, envLevel: def.envLevel, background: new THREE.Color(def.background),
-    ...Object.fromEntries(['hemi', 'ambient', 'lamp', 'side', 'glow', 'lantern', 'globe', 'shelf', 'key'].map(k => {
+    rain: def.rain, viewGain: def.viewGain, bounce: def.bounce,
+    view: Object.fromEntries(VIEWS.map(v => [v, v === def.view ? 1 : 0])),
+    env: { apartment: tinted(def.env.apartment), hall: tinted(def.env.hall), softbox: tinted(def.env.softbox, def.env.softboxLevel) },
+    ...Object.fromEntries(LIT.map(k => {
       const v = def[k], last = v[v.length - 1];
       return [k, {
         color: new THREE.Color(v[0]), ground: k === 'hemi' ? new THREE.Color(v[1]) : null,
@@ -97,29 +104,47 @@ export async function createScene({ host, before, records, atmosphere, ...on }) 
   };
   function paint(s) {
     light = s;
-    shadowsStale = true;
+    // The hanging lamp lights the room around it, not only its own shade.
+    const spill = 1 - s.bounce * (1 - lamp);
     renderer.toneMappingExposure = s.exposure;
     scene.background.copy(s.background);
     scene.fog.color.copy(s.background);
     scene.fog.density = s.fog;
-    lights.hemi.color.copy(s.hemi.color); lights.hemi.groundColor.copy(s.hemi.ground); lights.hemi.intensity = s.hemi.level;
-    for (const k of ['ambient', 'lamp', 'side', 'glow', 'lantern', 'globe', 'key']) {
+    lights.hemi.groundColor.copy(s.hemi.ground);
+    for (const k of ['hemi', 'ambient', 'fill', 'sun', 'side', 'lamp', 'globe', 'key']) {
       lights[k].color.copy(s[k].color);
-      lights[k].intensity = s[k].level;
-      if (s[k].position) lights[k].position.copy(s[k].position);
+      lights[k].intensity = s[k].level * (k === 'lamp' ? lamp : k === 'hemi' || k === 'ambient' || k === 'fill' ? spill : 1);
+      if (s[k].position && !lights[k].position.equals(s[k].position)) { lights[k].position.copy(s[k].position); shadowsStale = true; }
     }
-    for (const k of ['shelfTop', 'shelfLow']) { lights[k].color.copy(s.shelf.color); lights[k].intensity = s.shelf.level; }
-    room.globeMat.emissiveIntensity = Math.min(1.2, s.globe.level * .2);
-    room.lanternMat.emissiveIntensity = Math.min(.55, s.lantern.level * .055);
-    environment.setIntensity(s.envLevel);
+    for (const k of ['shelfTop', 'shelfLow']) { lights[k].color.copy(s.strip.color); lights[k].intensity = s.strip.level; }
+    room.shelfGlow.color.copy(s.strip.color);
+    room.shelfGlow.opacity = Math.min(.5, .04 + s.strip.level * .15);
+    room.globeMat.emissiveIntensity = Math.min(1.3, s.globe.level * .16);
+    room.lamp.shade.emissive.copy(s.lamp.color);
+    room.lamp.shade.emissiveIntensity = lamp * Math.min(.85, .3 + s.lamp.level * .025);
+    room.lamp.bulb.emissiveIntensity = lamp * 3;
+    const { uniforms } = room.view.material;
+    uniforms.weight.value.set(...VIEWS.map(v => s.view[v]));
+    uniforms.gain.value = s.viewGain;
+    uniforms.rain.value = s.rain;
+    room.cup?.steam.material.uniforms.tint.value.copy(s.fill.color).multiplyScalar(Math.min(1, .3 + s.hemi.level * .2));
+    environment.setIntensity(s.envLevel * (1 - s.bounce * .5 * (1 - lamp)));
     invalidate();
   }
-  async function setAtmosphere(id, { immediate = false } = {}) {
+  function setAtmosphere(id, { immediate = false } = {}) {
     const def = ATMOSPHERES[id] || ATMOSPHERES[DEFAULT_ATMOSPHERE];
     const target = parse(def);
-    if (immediate || reduced.matches || !light) paint(target);
-    else fade = { from: light, to: target, t: 0 };
-    await environment.apply(def.env);
+    if (immediate || reduced.matches || !light) {
+      fade = null;
+      paint(target);
+      environment.bake(target.env);
+      shadowsStale = true;
+    } else { fade = { from: light, to: target, t: 0 }; baked = 0; }
+  }
+  function setLamp(on, { immediate = false } = {}) {
+    lampGoal = on ? 1 : 0;
+    if (immediate || reduced.matches) { lamp = lampGoal; if (light) paint(light); }
+    invalidate();
   }
 
   /* ---------- Framing ---------- */
@@ -204,6 +229,27 @@ export async function createScene({ host, before, records, atmosphere, ...on }) 
     return rects;
   }
 
+  /* The same for the lamp, speakers and cup. Null when out of frame. */
+  function propRects() {
+    const saved = blend;
+    blend = 0; frame(); camera.updateMatrixWorld();
+    const corner = new THREE.Vector3();
+    const measure = object => {
+      if (!object) return null;
+      const { min, max } = new THREE.Box3().setFromObject(object);
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const x of [min.x, max.x]) for (const y of [min.y, Math.min(max.y, 4.25)]) for (const z of [min.z, max.z]) {
+        corner.set(x, y, z).project(camera);
+        const px = (corner.x + 1) / 2 * size.w, py = (1 - corner.y) / 2 * size.h;
+        x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+      }
+      return x0 < 0 || x1 > size.w ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    };
+    const rects = { lamp: measure(room.lamp.root), left: measure(room.speakers[0]), right: measure(room.speakers[1]), cup: measure(room.cup && room.cup.root.children[0]) };
+    blend = saved; frame();
+    return rects;
+  }
+
   /* ---------- Loop ---------- */
   const clock = new THREE.Clock();
   let lastYaw = 0, lastPitch = 0;
@@ -212,10 +258,19 @@ export async function createScene({ host, before, records, atmosphere, ...on }) 
     const instant = reduced.matches;
     const mark = () => { moving = shadowsStale = true; };
     if (fade) {
-      fade.t = Math.min(1, fade.t + dt / 1.8);
+      fade.t = Math.min(1, fade.t + dt / 2.6);
       paint(mix(fade.from, fade.to, ease(fade.t)));
+      // Reflections are the costly part, so they follow in eight steps.
+      const stage = Math.ceil(fade.t * 8);
+      if (stage !== baked) { baked = stage; environment.bake(light.env); }
       if (fade.t === 1) fade = null;
-      mark();
+      moving = true;
+    }
+    if (lamp !== lampGoal) {                 // a filament warms and cools; it does not blink
+      lamp = THREE.MathUtils.damp(lamp, lampGoal, lampGoal ? 9 : 7, dt);
+      if (Math.abs(lamp - lampGoal) < .004) lamp = lampGoal;
+      paint(light);
+      moving = true;
     }
     if (flights.update(dt, { armClear: turntable.armIsHome(), instant })) mark();
 
@@ -251,14 +306,47 @@ export async function createScene({ host, before, records, atmosphere, ...on }) 
     }
     return moving;
   }
+  /* Rain and steam are gentle, so they run at 24 frames a second, and only
+     while they can be seen. A device that struggles to draw them gets still
+     glass and no steam instead. */
+  const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4();
+  const COOLS = 80;                          // seconds until the cup stops steaming
+  let heat = COOLS, drift = 0, strain = 0, calm = false;
+  function weather(dt) {
+    if (reduced.matches || calm) return false;
+    const raining = light.rain > .01 && frustum.intersectsObject(room.view);
+    if (raining) room.view.material.uniforms.time.value += dt;
+    const steaming = room.cup && heat > 0;
+    if (steaming) {
+      heat = Math.max(0, heat - dt);
+      const { uniforms } = room.cup.steam.material;
+      uniforms.time.value += dt;
+      uniforms.heat.value = Math.min(1, heat / 25, (COOLS - heat) / 2 + .02);
+      room.cup.steam.visible = heat > 0;
+      room.cup.steam.rotation.y = Math.atan2(camera.position.x - room.cup.root.position.x, camera.position.z - room.cup.root.position.z);
+    }
+    return raining || (steaming && frustum.intersectsObject(room.cup.steam));
+  }
+  function warmCup() { heat = COOLS; invalidate(); }
+  if (room.cup && reduced.matches) room.cup.steam.visible = false;
+
   function tick() {
     if (lost) return;
     requestAnimationFrame(tick);
-    const moving = step(Math.min(.1, clock.getDelta()));
+    const dt = Math.min(.1, clock.getDelta());
+    if (!calm && !document.hidden) {
+      strain = Math.max(0, strain + (dt > .06 ? 1 : -.5));
+      if (strain > 40) { calm = true; if (room.cup) room.cup.steam.visible = false; }
+    }
+    const moving = step(dt);
+    drift += dt;
     if (moving) dirty = Math.max(dirty, 1);
+    if (drift >= 1 / 24 && !document.hidden) { if (weather(drift)) dirty = Math.max(dirty, 1); drift = 0; }
     if (dirty <= 0) return;                  // nothing changed, so leave the GPU alone
     dirty--;
     frame();
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     if (shadowsStale) { renderer.shadowMap.needsUpdate = true; shadowsStale = false; }
     renderer.render(scene, camera);
     stats.frames++;
@@ -267,7 +355,8 @@ export async function createScene({ host, before, records, atmosphere, ...on }) 
 
   resize();
   new ResizeObserver(() => { resize(); on.onResize?.(); }).observe(host);
-  await setAtmosphere(atmosphere, { immediate: true });
+  setLamp(lampOn, { immediate: true });
+  setAtmosphere(atmosphere, { immediate: true });
   frame();
   renderer.shadowMap.needsUpdate = true;
   await renderer.compileAsync(scene, camera).catch(() => {});
@@ -297,8 +386,8 @@ export async function createScene({ host, before, records, atmosphere, ...on }) 
     setFocus(i) { focused = i; invalidate(); },
     press(name) { turntable.press(name); invalidate(); },
     refresh: () => invalidate(),
-    sleeveRects, setAtmosphere,
-    debug: { THREE, renderer, scene, camera, sleeves, discs, flights, turntable, stats, invalidate, frame, advance(ms) { for (; ms > 0; ms -= 16) step(.016); invalidate(); }, get blend() { return blend; } },
+    sleeveRects, propRects, setAtmosphere, setLamp, warmCup,
+    debug: { room, weather, get light() { return light; }, get lamp() { return lamp; }, get fading() { return !!fade; }, THREE, renderer, scene, camera, sleeves, discs, flights, turntable, stats, invalidate, frame, advance(ms) { for (; ms > 0; ms -= 16) step(.016); invalidate(); }, get blend() { return blend; } },
   };
 }
 
@@ -306,8 +395,8 @@ function contactShadow() {
   const c = document.createElement('canvas');
   c.width = 384; c.height = 320;
   const p = c.getContext('2d');
-  p.filter = 'blur(12px)';
-  p.fillStyle = 'rgba(0,0,0,.82)';
-  p.fillRect(384 * (.5 - 1.1 / 3), 320 * (.5 - .86 / 2.5), 384 * 2.2 / 3, 320 * 1.72 / 2.5);
+  // Only the blurred shadow of an off-canvas block is drawn. Safari has no canvas filters.
+  p.shadowBlur = 26; p.shadowOffsetX = 1000; p.shadowColor = 'rgba(0,0,0,.82)';
+  p.fillRect(384 * (.5 - 1.1 / 3) - 1000, 320 * (.5 - .86 / 2.5), 384 * 2.2 / 3, 320 * 1.72 / 2.5);
   return new THREE.CanvasTexture(c);
 }

@@ -1,41 +1,48 @@
-/* Each atmosphere sets real light sources, exposure and reflections.
-   Intensities belong to the lights created in scene/room.js. */
+/* Each atmosphere is a set of real light sources: what comes through the
+   window, which lamps are lit, and what the metal has to reflect. Levels belong
+   to the lights created in scene/room.js; every value blends when switching.
+     sun     light through a window behind you, on the left
+     fill    the soft spot over the room      hemi, ambient   sky and bounce
+     lamp    hanging lamp   globe  small lamp on the sideboard
+     strip   light under the shelves          key   the light over the turntable
+     bounce  how much of the room's fill comes from the hanging lamp
+     lit     whether that lamp starts switched on */
 export const ATMOSPHERES = {
   'golden-hour': {
-    name: 'Golden Hour',
-    exposure: 1.08, background: '#231811', fog: 0.018,
-    hemi: ['#ffeacb', '#4a3a2c', 1.5], ambient: ['#f3dfc6', 0.22],
-    lamp: ['#ffe6c4', 42, [-3.6, 6.2, 4.4]], side: ['#ffcf98', 9], glow: ['#ffcd98', 5],
-    lantern: ['#ffd9b4', 2.5], globe: ['#ffdcb4', 2.5], shelf: ['#ffd9ae', 0.9],
-    key: ['#ffe2bd', 32, [-3.6, 3.5, 1.9]],
-    env: { hdri: 'apartment', tint: '#ffe6c6', softbox: '#ffddb4', softboxLevel: 7, rotation: 2.2 }, envLevel: 0.62,
+    name: 'Golden Hour', view: 'golden', viewGain: 1.5, rain: 0, lit: false, bounce: .12,
+    exposure: 1.02, background: '#2a1b10', fog: .012,
+    hemi: ['#ffe2bd', '#6b5038', 1.7], ambient: ['#ffe3c2', .2],
+    sun: ['#ffc37c', 5.2, [-10.5, 3.7, 6.2]], fill: ['#ffe0b8', 15, [-3.6, 6.2, 4.4]],
+    side: ['#ffc27c', 7, [-6.6, 2.6, -1.2]], lamp: ['#ffc58c', 9], globe: ['#ffdcb4', .6], strip: ['#ffd9ae', .3],
+    key: ['#ffcf94', 50, [-3.9, 2.55, 2.1]],
+    env: { apartment: '#ffdcae', softbox: '#ffc988', softboxLevel: 8 }, envLevel: .78,
   },
   'rainy-night': {
-    name: 'Rainy Night',
-    exposure: 0.98, background: '#0e1318', fog: 0.026,
-    hemi: ['#b7c8da', '#1a2028', 1.3], ambient: ['#a5b8cc', 0.26],
-    lamp: ['#dbe4ee', 32, [-1.8, 6.6, 4]], side: ['#7f9dbf', 9], glow: ['#7c98b8', 6],
-    lantern: ['#ffc48c', 10], globe: ['#ffc793', 8], shelf: ['#ffd3a3', 1.2],
-    key: ['#ffd6a8', 26, [-3.2, 4.0, 1.5]],
-    env: { hdri: 'hall', tint: '#9fb8d6', softbox: '#c4d6ee', softboxLevel: 4, rotation: 0.6 }, envLevel: 0.55,
+    name: 'Rainy Night', view: 'rain', viewGain: .62, rain: 1, lit: true, bounce: .3,
+    exposure: 1, background: '#10161c', fog: .022,
+    hemi: ['#a3b6c8', '#2c343c', 1.4], ambient: ['#97abbf', .25],
+    sun: ['#8fabc6', .55, [-10, 5.2, 6]], fill: ['#c3d2e0', 18, [-1.8, 6.6, 4]],
+    side: ['#8aa8c6', 13, [-6.4, 2.7, -1.3]], lamp: ['#ffb877', 22], globe: ['#ffbe84', 9], strip: ['#ffc88f', .8],
+    key: ['#ffc78e', 34, [-3.2, 4, 1.5]],
+    env: { hall: '#a9b7c6', softbox: '#e2dfdc', softboxLevel: 3 }, envLevel: .55,
   },
   'midnight-sessions': {
-    name: 'Midnight Sessions',
-    exposure: 0.95, background: '#140f0c', fog: 0.025,
-    hemi: ['#ead9c6', '#1f2024', 0.92], ambient: ['#e3d5c8', 0.24],
-    lamp: ['#ffe0bf', 40, [0, 6.6, 4]], side: ['#eec6a2', 7], glow: ['#f5c79c', 5],
-    lantern: ['#ffcf9f', 7], globe: ['#ffd1a4', 5.5], shelf: ['#ffd2a2', 1],
-    key: ['#ffdcb8', 22, [-3.2, 4.0, 1.6]],
-    env: { hdri: 'hall', tint: '#e8d6c2', softbox: '#ffd9ae', softboxLevel: 5, rotation: 0.6 }, envLevel: 0.5,
+    name: 'Midnight Sessions', view: 'midnight', viewGain: .8, rain: 0, lit: true, bounce: .4,
+    exposure: .95, background: '#0b0807', fog: .03,
+    hemi: ['#d9b48c', '#15161b', .3], ambient: ['#c9a98a', .1],
+    sun: ['#7f92b4', 0, [-10, 5.2, 6]], fill: ['#ffd3a2', 13, [0, 6.6, 4]],
+    side: ['#6f83a6', 2, [-6.4, 2.7, -1.3]], lamp: ['#ffa95f', 19], globe: ['#ffb673', 6], strip: ['#ffb066', 2.7],
+    key: ['#ffd2a0', 24, [-3.2, 4, 1.6]],
+    env: { hall: '#e0bf9b', softbox: '#ffc68d', softboxLevel: 5 }, envLevel: .42,
   },
   'slow-mornings': {
-    name: 'Slow Mornings',
-    exposure: 1.12, background: '#38332d', fog: 0.012,
-    hemi: ['#f4f4f0', '#6a6056', 3.1], ambient: ['#eeebe4', 0.7],
-    lamp: ['#fff8ee', 34, [-2.6, 6.8, 4.6]], side: ['#f2efe6', 9], glow: ['#eef0ee', 6],
-    lantern: ['#fff0dc', 0.6], globe: ['#fff0dc', 0.6], shelf: ['#fff0dc', 0.6],
-    key: ['#fff7ea', 26, [-3.3, 4.2, 1.7]],
-    env: { hdri: 'apartment', tint: '#ffffff', softbox: '#f3f6ff', softboxLevel: 6, rotation: 2.2 }, envLevel: 0.8,
+    name: 'Slow Mornings', view: 'morning', viewGain: 1.7, rain: 0, lit: false, bounce: .03,
+    exposure: 1.2, background: '#a39b90', fog: .006,
+    hemi: ['#f4f7fa', '#b5a898', 5.2], ambient: ['#f5f3ee', 1.5],
+    sun: ['#fff3e0', 3.2, [-9, 7.4, 7.5]], fill: ['#fdfbf6', 17, [-3.4, 6.8, 5.4]],
+    side: ['#eef4fa', 16, [-6.4, 2.9, -1]], lamp: ['#ffdcb0', 8], globe: ['#fff0dc', .2], strip: ['#fff0dc', .1],
+    key: ['#fffaf0', 17, [-3.3, 4.6, 1.9]],
+    env: { apartment: '#ffffff', softbox: '#f3f6ff', softboxLevel: 6 }, envLevel: .82,
   },
 };
 export const DEFAULT_ATMOSPHERE = 'midnight-sessions';

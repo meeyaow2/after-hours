@@ -3,6 +3,9 @@ import { settings, save } from './settings.js';
 import { createRecordPlayer, createJazz, volumeIsAdjustable } from './playback.js';
 import { createFlatRoom } from './flat.js';
 import { loadCovers } from './covers.js';
+import { createAmbience } from './ambience.js';
+import { openSpotify } from './spotify.js';
+import { ATMOSPHERES, DEFAULT_ATMOSPHERE } from './scene/atmospheres.js';
 
 const $ = id => document.getElementById(id);
 const game = $('game');
@@ -14,7 +17,9 @@ let view = 'shelves';            // shelves | deck
 let loaded = -1;                 // record on, or on its way to, the platter
 let minimised = false;
 let wantsPlay = false;           // play was pressed before the record landed
-let embed = null;
+let embed = null;                // Spotify's player, while one is open
+let atmosphere = [params.get('atmosphere'), settings.atmosphere, DEFAULT_ATMOSPHERE].find(id => Object.hasOwn(ATMOSPHERES, id));
+const lampIsOn = () => settings.lamps[atmosphere] ?? ATMOSPHERES[atmosphere].lit;
 
 /* ---------- The shelves ---------- */
 const buttons = RECORDS.map((record, i) => {
@@ -52,7 +57,7 @@ $('records').addEventListener('keydown', event => {
 
 let greeted = false;
 function marquee(i) {
-  $('marqueeText').textContent = i >= 0 ? `${RECORDS[i].song}, ${RECORDS[i].artist}` : greeted ? '' : WELCOME;
+  $('marqueeText').textContent = typeof i === 'string' ? i : i >= 0 ? `${RECORDS[i].song}, ${RECORDS[i].artist}` : greeted ? '' : WELCOME;
 }
 
 function placeButtons() {
@@ -64,6 +69,35 @@ function placeButtons() {
   });
 }
 
+/* The lamp, speakers and cup are buttons too, laid over the objects. */
+const lampWords = () => `Switch the lamp ${lampIsOn() ? 'off' : 'on'}`;
+const PROPS = {
+  lamp: { label: lampWords, press: () => setLamp(!lampIsOn()) },
+  left: { label: () => 'Speakers', press: () => openSound(true, true) },
+  right: { label: () => 'Speakers', press: () => openSound(true, true), spare: true },
+  cup: { label: () => 'Refill the cup', press: () => { room.warmCup(); announce('A fresh cup, still steaming.'); } },
+};
+for (const [name, prop] of Object.entries(PROPS)) {
+  const b = prop.button = document.createElement('button');
+  b.type = 'button'; b.className = 'prop'; b.dataset.prop = name;
+  if (prop.spare) b.tabIndex = -1;            // the other speaker does the same thing
+  const name_ = () => { if (room?.kind === '3d') marquee(prop.label()); };
+  b.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') name_(); });
+  b.addEventListener('focus', () => { if (b.matches(':focus-visible')) name_(); });
+  for (const t of ['pointerleave', 'blur']) b.addEventListener(t, () => marquee(-1));
+  b.addEventListener('click', () => { prop.press(); b.setAttribute('aria-label', prop.label()); });
+  $('props').append(b);
+}
+function placeProps() {
+  const rects = room?.kind === '3d' ? room.propRects() : {};
+  for (const [name, { button, label }] of Object.entries(PROPS)) {
+    const r = rects[name];
+    button.hidden = !r;
+    button.setAttribute('aria-label', label());
+    if (r) Object.assign(button.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
+  }
+}
+
 function setCover(i, url) {
   const img = buttons[i].querySelector('img');
   img.src = url;
@@ -72,8 +106,9 @@ function setCover(i, url) {
 }
 
 /* ---------- Taking and returning a record ---------- */
-const player = createRecordPlayer(render);
-const jazz = createJazz(renderJazz);
+const player = createRecordPlayer(progressOnly => (progressOnly === true ? progress() : render()));
+const jazz = createJazz(renderSound);
+const ambience = createAmbience({ scene: atmosphere, volume: settings.roomVolume, onChange: renderSound });
 
 function choose(i) {
   if (!room) return;
@@ -131,37 +166,59 @@ function onSeated(i) {
 async function startRecord() {
   if (loaded < 0) return;
   if (!room.seated()) { wantsPlay = true; render(); return; }
-  if (player.status === 'spotify') { showEmbed(); return; }
+  if (player.viaSpotify && !player.remote) { showEmbed(); return; }
   if (player.status === 'playing') { player.pause(); announce('Paused.'); return; }
   if (await player.play()) { jazz.recordStarted(); announce(`Playing ${RECORDS[loaded].song} by ${RECORDS[loaded].artist}.`); }
 }
 function stopRecord() {
   wantsPlay = false;
   player.stop();
-  clearEmbed();
   announce('Stopped. The needle is up.');
   render();
 }
-let wasSounding = false;
+let wasSounding = false, wasPlaying = false;
 function followJazz() {
-  const sounding = player.status === 'playing' || player.status === 'loading' || player.status === 'paused';
+  const { status } = player, sounding = status === 'playing' || status === 'loading' || status === 'paused';
+  // Spotify can be started from its own button, so listen for the result.
+  if (player.viaSpotify && status === 'playing' && !wasPlaying) jazz.recordStarted({ mustYield: true });
+  const spotifyPlays = player.viaSpotify && status === 'playing';
+  ambience.giveWay(spotifyPlays);
+  $('jazzToggle').disabled = spotifyPlays;
+  $('ambienceNote').hidden = !spotifyPlays;
+  wasPlaying = status === 'playing';
   if (wasSounding && !sounding) jazz.recordStopped();
   wasSounding = sounding;
 }
 
-/* Spotify's own player. The turntable cannot hear or control it, so it stays
-   still and the page says why. */
-function showEmbed() {
+/* Spotify's own player. Its API says when a song is really playing, and the
+   turntable follows that. If the API is out of reach, the plain embed still
+   works and the turntable stays still. */
+async function showEmbed() {
   if (embed) return;
-  embed = document.createElement('iframe');
-  embed.className = 'spotify';
-  embed.title = `Spotify player for ${RECORDS[loaded].song}`;
-  embed.src = `https://open.spotify.com/embed/${RECORDS[loaded].spotify}`;
-  embed.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-  $('spotifyMount').replaceChildren(embed);
+  const mine = embed = {}, record = RECORDS[loaded];
+  $('spotifyMount').classList.add('is-open');
+  try {
+    const controls = await openSpotify($('spotifyMount'), record.spotify, news => { if (embed === mine) player.report(news); });
+    if (embed !== mine) { controls.destroy(); return; }
+    mine.controls = controls;
+    player.connect(controls);
+  } catch {
+    if (embed !== mine) return;
+    const frame = document.createElement('iframe');
+    frame.src = `https://open.spotify.com/embed/${record.spotify}`;
+    frame.allow = 'autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+    $('spotifyMount').replaceChildren(frame);
+  }
+  const frame = $('spotifyMount').querySelector('iframe');
+  if (frame) frame.title = `Spotify player for ${record.song}`;
   render();
 }
-function clearEmbed() { embed = null; $('spotifyMount').replaceChildren(); }
+function clearEmbed() {
+  try { embed?.controls?.destroy(); } catch { /* already gone */ }
+  embed = null;
+  $('spotifyMount').replaceChildren();
+  $('spotifyMount').classList.remove('is-open');
+}
 
 /* ---------- Drawing the interface ---------- */
 const clockTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -187,23 +244,28 @@ function render() {
   if (has) {
     $('song').textContent = $('nowSong').textContent = record.song;
     $('artist').textContent = record.artist;
-    const text = !room.seated() ? (wantsPlay ? 'Plays as soon as it lands' : 'On its way to the turntable') : STATUS[status] || '';
+    const { viaSpotify } = player, remote = viaSpotify && player.remote;
+    const text = remote && room.seated() ? { spotify: 'Ready to play on Spotify', playing: 'Playing on Spotify', paused: 'Paused, needle lifted' }[status] || ''
+      : !room.seated() ? (wantsPlay ? 'Plays as soon as it lands' : 'On its way to the turntable') : STATUS[status] || '';
     $('playerStatus').textContent = text;
-    $('nowState').textContent = status === 'spotify' ? 'Spotify only' : status === 'error' ? 'Could not load' : text;
+    $('nowState').textContent = viaSpotify && !remote ? 'Spotify only' : status === 'error' ? 'Could not load' : text;
     $('nowOpen').setAttribute('aria-label', `Open the player for ${record.song}`);
     $('spotifyOpen').href = `https://open.spotify.com/${record.spotify}`;
-    const viaSpotify = status === 'spotify';
-    $('transport').hidden = $('recordLevel').hidden = viaSpotify;
+    $('transport').hidden = viaSpotify && !remote;
+    $('recordLevel').hidden = viaSpotify;
     if (viaSpotify && onDeck && room.seated() && !embed) showEmbed();
     for (const id of ['start', 'nowStart']) {
       $(id).setAttribute('aria-label', active ? 'Pause' : 'Play');
       $(id).classList.toggle('is-on', active);
-      $(id).hidden = viaSpotify;
+      $(id).hidden = viaSpotify && !remote;
     }
-    $('nowStop').hidden = viaSpotify;
+    $('nowStop').hidden = viaSpotify && !remote;
     $('localSeek').disabled = !player.duration;
   }
-  $('masterVolume').value = player.muted ? 0 : Math.round(settings.recordVolume * 100);
+  $('props').inert = onDeck;
+  $('mixRecordLevel').hidden = !volumeIsAdjustable || player.viaSpotify;
+  $('recordState').textContent = !has ? 'Nothing on the turntable yet.' : player.viaSpotify ? 'Spotify sets its own volume.' : '';
+  $('masterVolume').value = $('mixRecord').value = player.muted ? 0 : Math.round(settings.recordVolume * 100);
   $('volumeValue').textContent = player.muted ? 'Muted' : `${$('masterVolume').value}%`;
   $('muteVolume').setAttribute('aria-pressed', String(player.muted));
   progress();
@@ -226,25 +288,73 @@ function reportInset() {
     : sheet ? { right: 0, bottom: innerHeight - box.top } : { right: innerWidth - box.left, bottom: 0 });
 }
 
-function renderJazz() {
+function renderSound() {
   const on = jazz.playing;
   $('jazzToggle').textContent = on ? 'Stop' : 'Play';
   $('jazzToggle').setAttribute('aria-pressed', String(on));
   $('jazzTrack').value = settings.jazzTrack;
   $('jazzVolume').value = Math.round(settings.jazzVolume * 100);
   $('jazzWhen').value = settings.whenRecordPlays;
-  $('soundToggle').classList.toggle('is-on', on);
+  $('jazzToggle').setAttribute('aria-label', `${on ? 'Stop' : 'Play'} background jazz`);
+  $('ambienceToggle').textContent = ambience.playing ? 'Stop' : 'Play';
+  $('ambienceToggle').setAttribute('aria-pressed', String(ambience.playing));
+  $('ambienceToggle').setAttribute('aria-label', `${ambience.playing ? 'Stop' : 'Play'} room sound`);
+  $('ambienceName').textContent = ambience.name;
+  $('ambienceVolume').value = Math.round(settings.roomVolume * 100);
+  $('soundToggle').classList.toggle('is-on', on || ambience.playing);
   $('jazzState').textContent = jazz.status === 'error' ? 'The jazz could not be reached. Try again in a moment.' : jazz.status === 'loading' ? 'Loading…' : '';
 }
 
 let announceTimer = 0;
 function announce(text) { clearTimeout(announceTimer); announceTimer = setTimeout(() => { $('live').textContent = text; }, 60); }
 
-function openSound(open) {
+function openSound(open, focus = false) {
+  if (open) openRoom(false);
   const was = !$('soundPanel').hidden;
   $('soundPanel').hidden = !open;
   $('soundToggle').setAttribute('aria-expanded', String(open));
   if (was && !open && $('soundPanel').contains(document.activeElement)) $('soundToggle').focus();
+  if (open && focus) $('soundTitle').focus({ preventScroll: true });
+}
+
+/* ---------- Atmosphere ---------- */
+function openRoom(open) {
+  const was = !$('roomPanel').hidden;
+  if (open) openSound(false);
+  $('roomPanel').hidden = !open;
+  $('roomToggle').setAttribute('aria-expanded', String(open));
+  if (open) $('roomPanel').querySelector('input:checked').focus({ preventScroll: true });
+  else if (was && $('roomPanel').contains(document.activeElement)) $('roomToggle').focus();
+}
+function renderRoom() {
+  document.documentElement.dataset.atmosphere = atmosphere;
+  document.documentElement.dataset.lamp = lampIsOn() ? 'on' : 'off';
+  const choice = $('roomPanel').querySelector(`[value="${atmosphere}"]`);
+  choice.checked = true;
+  $('roomIcon').replaceChildren(choice.parentElement.querySelector('svg').cloneNode(true));
+  $('roomName').textContent = ATMOSPHERES[atmosphere].name;
+  $('lampSwitch').checked = lampIsOn();
+  PROPS.lamp.button.setAttribute('aria-label', lampWords());
+}
+/* Light and room sound change. The record, its position and the jazz do not. */
+function setAtmosphere(id) {
+  atmosphere = id;
+  save({ atmosphere: id });
+  room.setAtmosphere(id);
+  room.setLamp(lampIsOn());
+  ambience.setScene(id);
+  renderRoom();
+}
+function setLamp(on) {
+  save({ lamps: { ...settings.lamps, [atmosphere]: on } });
+  room.setLamp(on);
+  renderRoom();
+  announce(`Lamp ${on ? 'on' : 'off'}.`);
+}
+function silence(on) {
+  for (const channel of [player, jazz, ambience]) channel.silence(on);
+  $('muteAll').setAttribute('aria-pressed', String(on));
+  $('soundToggle').classList.toggle('is-muted', on);
 }
 
 /* ---------- Controls ---------- */
@@ -268,7 +378,17 @@ $('jazzTrack').addEventListener('change', e => jazz.choose(Number(e.target.value
 $('jazzVolume').addEventListener('input', e => jazz.setVolume(e.target.value / 100));
 $('jazzWhen').addEventListener('change', e => save({ whenRecordPlays: e.target.value }));
 $('soundToggle').addEventListener('click', () => openSound($('soundPanel').hidden));
-document.addEventListener('pointerdown', e => { if (!e.target.closest('#soundPanel,#soundToggle')) openSound(false); });
+$('muteAll').addEventListener('click', () => silence($('muteAll').getAttribute('aria-pressed') !== 'true'));
+$('mixRecord').addEventListener('input', e => player.setVolume(e.target.value / 100));
+$('ambienceToggle').addEventListener('click', () => (ambience.playing ? ambience.stop() : ambience.start()));
+$('ambienceVolume').addEventListener('input', e => { save({ roomVolume: e.target.value / 100 }); ambience.setVolume(settings.roomVolume); });
+$('roomToggle').addEventListener('click', () => openRoom($('roomPanel').hidden));
+$('roomPanel').addEventListener('change', e => { if (e.target.name === 'atmosphere') setAtmosphere(e.target.value); });
+$('lampSwitch').addEventListener('change', e => setLamp(e.target.checked));
+document.addEventListener('pointerdown', e => {
+  if (!e.target.closest('#soundPanel,#soundToggle,.prop')) openSound(false);
+  if (!e.target.closest('#roomPanel,#roomToggle,[data-prop=lamp]')) openRoom(false);
+});
 if (!volumeIsAdjustable) { $('recordLevel').classList.add('fixed-volume'); $('jazzLevel').hidden = true; $('volumeNote').hidden = false; }
 
 function setQuiet(on) {
@@ -281,7 +401,7 @@ $('quietSwitch').addEventListener('click', () => setQuiet(!settings.quiet));
 
 addEventListener('keydown', event => {
   if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
-  if (event.key === 'Escape') { if (!$('soundPanel').hidden) openSound(false); else leave(); return; }
+  if (event.key === 'Escape') { if (!$('soundPanel').hidden) openSound(false); else if (!$('roomPanel').hidden) openRoom(false); else leave(); return; }
   if (event.key === ' ' && loaded >= 0 && !event.target.closest('button,a,input,select')) { event.preventDefault(); startRecord(); }
 });
 
@@ -289,15 +409,16 @@ addEventListener('keydown', event => {
 async function open() {
   const shared = {
     host: game, before: $('marquee'), records: RECORDS,
-    atmosphere: params.get('atmosphere') || settings.atmosphere,
+    atmosphere, lampOn: lampIsOn(), cup: params.get('cup') !== 'off',
     onSeated, onLeave: leave,
     onDeck: () => { if (loaded >= 0) goTo('deck'); },
     onControl: name => (name === 'stop' ? stopRecord() : startRecord()),
-    onResize: () => { if (room) { placeButtons(); reportInset(); } },
+    onResize: () => { if (room) { placeButtons(); placeProps(); reportInset(); } },
     onLost: () => fallBack(shared),
     getProgress: () => (player.duration ? player.position / player.duration : 0),
   };
   setQuiet(settings.quiet);
+  renderRoom();
   if (params.get('view') !== 'flat') {
     try {
       const { createScene } = await import('./scene/index.js');
@@ -311,10 +432,11 @@ async function open() {
   }
   room ??= createFlatRoom(shared);
   placeButtons();
+  placeProps();
   marquee(-1);
   render();
-  renderJazz();
-  window.afterHours = { room, player, jazz, get loaded() { return loaded; } };
+  renderSound();
+  window.afterHours = { room, player, jazz, ambience, get atmosphere() { return atmosphere; }, get loaded() { return loaded; } };
   game.classList.add('scene-settled');
   setTimeout(() => $('startupVeil').remove(), 900);
   loadCovers(RECORDS, setCover);
@@ -329,6 +451,7 @@ function fallBack(shared) {
   if (loaded >= 0) room.fetch(loaded, { instant: true });
   room.setView(view);
   window.afterHours.room = room;
+  placeProps();
   render();
 }
 open();

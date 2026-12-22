@@ -30,6 +30,6 @@ export function createFlatRoom({ onSeated }) {
       arm.classList.toggle('cued', state === 'paused');
     },
     setCover() { if (current >= 0) requestAnimationFrame(paintLabel); },
-    setView() {}, setInset() {}, setHover() {}, setFocus() {}, press() {}, refresh() {}, setAtmosphere() {},
+    setView() {}, setInset() {}, setHover() {}, setFocus() {}, press() {}, refresh() {}, setAtmosphere() {}, setLamp() {}, warmCup() {},   // css/flat.css draws these
   };
 }

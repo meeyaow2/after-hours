@@ -73,6 +73,7 @@ test('record and jazz volumes are separate, and jazz yields as chosen', async ({
   await page.locator('#jazzToggle').click();
   await expect.poll(() => page.evaluate(() => afterHours.jazz.status)).toBe('playing');
   await page.locator('#jazzVolume').fill('20');
+  await page.keyboard.press('Escape');
   await record(page, 0).click();
   await seated(page);
   await page.locator('#masterVolume').fill('80');
@@ -166,15 +167,112 @@ for (const [width, height] of [[320, 640], [375, 667], [390, 844], [430, 932], [
     await check('shelves with a record loaded');
     await page.locator('#soundToggle').click();
     await expect(page.locator('#soundPanel')).toBeInViewport({ ratio: 0.99 });
+    await page.locator('#roomToggle').click();
+    await expect(page.locator('#soundPanel')).toBeHidden();
+    await expect(page.locator('#roomPanel')).toBeInViewport({ ratio: 0.99 });
   });
 }
 
-test('no accessibility violations at the shelves, the turntable or the sound panel', async ({ page }) => {
+test('the atmosphere is chosen by keyboard, remembered, and keeps its own lamp', async ({ page }) => {
+  await open(page, FLAT);
+  const html = page.locator('html');
+  await expect(html).toHaveAttribute('data-atmosphere', 'midnight-sessions');
+  await page.locator('#roomToggle').click();
+  await expect(page.locator('[value=midnight-sessions]')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#roomName')).toHaveText('Slow Mornings');
+  await expect(page.locator('#lampSwitch')).not.toBeChecked();
+  await page.locator('#lampSwitch').check();
+  await page.locator('[value=rainy-night]').check();
+  await page.locator('#lampSwitch').uncheck();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#roomPanel')).toBeHidden();
+  await expect(page.locator('#roomToggle')).toBeFocused();
+  await page.reload();
+  await expect(html).toHaveAttribute('data-atmosphere', 'rainy-night');
+  await expect(html).toHaveAttribute('data-lamp', 'off');
+  await page.locator('#roomToggle').click();
+  await page.locator('[value=slow-mornings]').check();
+  await expect(html).toHaveAttribute('data-lamp', 'on');
+});
+
+test('record, jazz and room sound are independent, and changing atmosphere stops none of them', async ({ page }) => {
+  await open(page, FLAT);
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  const now = () => page.evaluate(() => ({ record: afterHours.player.status, jazz: afterHours.jazz.status, room: afterHours.ambience.playing, scene: afterHours.ambience.scene, level: afterHours.ambience.level }));
+  expect(await now()).toMatchObject({ jazz: 'off', room: false, level: 0 });
+  await page.locator('#soundToggle').click();
+  await page.locator('#jazzWhen').selectOption('keep');
+  await page.locator('#jazzToggle').click();
+  await page.locator('#ambienceToggle').click();
+  await page.locator('#ambienceVolume').fill('40');
+  await expect.poll(async () => (await now()).level).toBeCloseTo(0.4, 2);
+  await record(page, 2).click();
+  await page.locator('#start').click();
+  await expect.poll(async () => (await now()).record).toBe('playing');
+  await page.locator('#roomToggle').click();
+  await page.locator('[value=rainy-night]').check();
+  await expect.poll(async () => (await now()).jazz).toBe('playing');
+  expect(await now()).toMatchObject({ record: 'playing', room: true, scene: 'rainy-night' });
+  await page.locator('#soundToggle').click();
+  await expect(page.locator('#ambienceName')).toHaveText('Rain on the window');
+  await page.locator('#ambienceToggle').click();
+  await expect.poll(async () => (await now()).level).toBe(0);
+  expect(await now()).toMatchObject({ record: 'playing', jazz: 'playing', room: false });
+  await page.locator('#muteAll').click();
+  expect(await page.evaluate(() => [afterHours.player.audio.muted, afterHours.jazz.audio.muted])).toEqual([true, true]);
+  await page.locator('#muteAll').click();
+  expect(await page.evaluate(() => [afterHours.player.audio.muted, afterHours.jazz.audio.muted])).toEqual([false, false]);
+});
+
+test('with Spotify, the turntable turns only once Spotify says it is playing', async ({ page }) => {
+  await page.route('https://open.spotify.com/embed/iframe-api/v1', r => r.fulfill({ contentType: 'text/javascript', body: `
+    setTimeout(() => window.onSpotifyIframeApiReady({ createController(slot, options, done) {
+      const frame = document.createElement('iframe'); slot.replaceWith(frame);
+      const on = {}, calls = [];
+      window.spotify = { calls, uri: options.uri, say: data => on.playback_update({ data }) };
+      const note = name => (...a) => calls.push([name, ...a]);
+      done({ addListener: (n, f) => { on[n] = f; if (n === 'ready') setTimeout(f); }, play: note('play'), pause: note('pause'), resume: note('resume'), seek: note('seek'), destroy: note('destroy') });
+    } }))` }));
+  await open(page, `${FLAT}&source=spotify`);
+  await record(page, 2).click();
+  const disc = page.locator('#vinyl');
+  await page.locator('#soundToggle').click();
+  await page.locator('#ambienceToggle').click();
+  await expect.poll(() => page.evaluate(() => afterHours.ambience.level)).toBeGreaterThan(0.5);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#playerStatus')).toHaveText('Ready to play on Spotify');
+  await expect(page.locator('#recordLevel')).toBeHidden();
+  await page.locator('#start').click();
+  expect(await page.evaluate(() => spotify.calls)).toEqual([['play']]);
+  await expect(disc).not.toHaveClass(/spinning/);              // asked for, not yet confirmed
+  await page.evaluate(() => spotify.say({ isPaused: false, isBuffering: false, position: 1200, duration: 210000 }));
+  await expect(disc).toHaveClass(/spinning/);
+  await expect(page.locator('#elapsed')).toHaveText('0:01');
+  await expect.poll(() => page.evaluate(() => afterHours.ambience.level)).toBe(0);   // Spotify is never mixed
+  await expect(page.locator('#jazzToggle')).toBeDisabled();
+  await page.evaluate(() => spotify.say({ isPaused: true, isBuffering: false, position: 5000, duration: 210000 }));
+  await expect(disc).not.toHaveClass(/spinning/);
+  await expect(page.locator('#playerStatus')).toHaveText('Paused, needle lifted');
+  await page.locator('#start').click();
+  await page.locator('#stop').click();
+  expect(await page.evaluate(() => spotify.calls.slice(1))).toEqual([['resume'], ['pause'], ['seek', 0]]);
+  await page.locator('#back').click();
+  await record(page, 3).click();
+  expect(await page.evaluate(() => spotify.calls.at(-1))).toEqual(['destroy']);
+});
+
+test('no accessibility violations at the shelves, the turntable or either panel, by day or night', async ({ page }) => {
   await open(page, FLAT);
   await expect(page.locator('#startupVeil')).toHaveCount(0);
   const scan = async () => (await new AxeBuilder({ page }).analyze()).violations.map(v => `${v.id}: ${v.nodes.map(n => n.target).join(', ')}`);
   expect(await scan()).toEqual([]);
   await page.locator('#soundToggle').click();
+  expect(await scan()).toEqual([]);
+  await page.locator('#roomToggle').click();
+  expect(await scan()).toEqual([]);
+  await page.locator('[value=slow-mornings]').check();
+  await page.keyboard.press('Escape');
   expect(await scan()).toEqual([]);
   await record(page, 5).click();
   await seated(page);

@@ -1,6 +1,27 @@
 /* The room without WebGL: the same walnut and records, seen face on. */
 .flat-deck{display:none}
-html:not(.three-ready) .game{background:radial-gradient(120% 70% at 50% 0,#3a2a1f,#1a120d 70%)}
+
+/* The same four atmospheres, drawn as light on a wall. Phones use this behind
+   the rack of covers too, even when the turntable itself is in 3D. */
+.flat-window{display:none;position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:radial-gradient(130% 80% at 30% 0,var(--ground-lit),var(--ground) 75%)}
+html:not(.three-ready) .flat-window{display:block}
+.flat-window::before,.flat-window::after{content:"";position:absolute;opacity:0;transition:opacity 1.2s}
+/* Sun through a lattice window */
+.flat-window::before{left:4%;top:-6%;width:62%;height:86%;transform:skew(-16deg,-7deg);filter:blur(5px);
+  background:repeating-linear-gradient(90deg,#0000 0 3%,#ffc37c4d 3% 24%,#0000 24% 25%);
+  -webkit-mask:repeating-linear-gradient(#000 0 21%,#0000 21% 25%);mask:repeating-linear-gradient(#000 0 21%,#0000 21% 25%)}
+[data-atmosphere=golden-hour] .flat-window::before{opacity:1}
+[data-atmosphere=slow-mornings] .flat-window::before{opacity:1;filter:blur(12px) brightness(1.5) saturate(.3)}
+/* The lamp */
+.flat-window::after{right:-18%;top:-22%;width:min(90vw,900px);aspect-ratio:1;background:radial-gradient(closest-side,#ffb06a59,#ffb06a1f 45%,#ffb06a00)}
+[data-lamp=on] .flat-window::after{opacity:1}
+/* Rain */
+.flat-window i{position:absolute;inset:-60% 0 0;opacity:0;transition:opacity 1.2s;--drop:#c9dbe8;background:
+  radial-gradient(1px 15px at 13px 60px,var(--drop),#0000),radial-gradient(1px 11px at 31px 90px,var(--drop),#0000),radial-gradient(1px 19px at 71px 30px,var(--drop),#0000);background-size:47px 210px,71px 260px,113px 140px}
+[data-atmosphere=rainy-night] .flat-window i{opacity:.32}
+@media(prefers-reduced-motion:no-preference){[data-atmosphere=rainy-night] .flat-window i{animation:rain 1.5s linear infinite}}
+@keyframes rain{to{background-position:0 420px,0 520px,0 420px}}
+html:not(.three-ready) .game{background:var(--ground)}
 html:not(.three-ready) .flat-deck{display:block}
 html:not(.three-ready) .shelves[inert]{visibility:hidden}
 
@@ -29,6 +50,10 @@ html:not(.three-ready) .shelves[inert]{visibility:hidden}
 
 html:not(.three-ready) [data-view=deck] .flat-deck{--d:min(44vw,66vh);left:calc((100vw - min(34vw,430px))/2);bottom:50%;transform:translate(-50%,52%)}
 @media(max-width:699px){
+  .flat-window{display:block;z-index:1}
+  .three-ready [data-view=deck] .flat-window{display:none}
   .flat-deck{display:none!important}
   html:not(.three-ready) [data-view=deck] .flat-deck{display:block!important;--d:min(62vw,30dvh);left:50%;bottom:auto;top:76px;transform:translateX(-50%)}
 }
+html:not(.three-ready) .hint{color:var(--text);text-shadow:var(--halo)}
+html:not(.three-ready) .quiet:focus-visible{outline-color:var(--text)}

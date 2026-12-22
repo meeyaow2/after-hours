@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { createWindowView, sunSlide } from './window.js';
+import { canvasTexture } from './materials.js';
+import { createSpeaker, createLamp, createCup } from './objects.js';
 
 /* The listening room: shelves, speakers, lantern, sideboard and screens.
    Shelf dimensions, spacing and record positions are fixed by design. Change
@@ -7,32 +10,49 @@ export const SLEEVE_SIZE = [1.18, 1.18, 0.075];
 export const sleeveHome = i => new THREE.Vector3(-3.70 + (i % 6) * 1.48, i < 6 ? 3.32 : 1.80, -2.36);
 export const SLEEVE_TURN = -0.05;
 
-function makeWoodgrain() {
-  const c = document.createElement('canvas');
-  c.width = 512; c.height = 256;
-  const p = c.getContext('2d');
-  p.fillStyle = '#76543a'; p.fillRect(0, 0, 512, 256);
-  let n = 43;
-  const rand = () => (n = (n * 1664525 + 1013904223) >>> 0) / 4294967296;
-  for (let i = 0; i < 700; i++) {
-    const x = rand() * 512, y = rand() * 256;
-    p.strokeStyle = rand() > .45 ? '#d8a77d22' : '#27150e42';
-    p.lineWidth = rand() * 1.3 + .2;
-    p.beginPath(); p.moveTo(x, y);
-    p.bezierCurveTo(x + 100, y + rand() * 3, x + 260, y - 3 + rand() * 6, 512, y);
-    p.stroke();
-  }
-  const texture = new THREE.CanvasTexture(c);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(1.5, 1);
-  return texture;
+/* Earthen plaster: slow tonal drift, trowel marks and fine straw and sand. */
+function plaster(tone) {
+  let n = 43; const r = () => (n = (n * 1664525 + 1013904223) >>> 0) / 4294967296;
+  return canvasTexture(1024, 1024, (p, w, h) => {
+    p.fillStyle = tone; p.fillRect(0, 0, w, h);
+    // Drawn again across each edge, so the texture tiles without a seam.
+    const around = (x, y, s, draw) => { for (const i of [-w, 0, w]) for (const j of [-h, 0, h]) if (x + i > -s && x + i < w + s && y + j > -s && y + j < h + s) draw(x + i, y + j); };
+    for (let k = 0; k < 90; k++) {
+      const s = 60 + r() * 170, v = r() > .5 ? '255,238,214' : '30,20,14', a = .015 + r() * .035;
+      around(r() * w, r() * h, s, (x, y) => {
+        const g = p.createRadialGradient(x, y, 0, x, y, s);
+        g.addColorStop(0, `rgba(${v},${a})`); g.addColorStop(1, `rgba(${v},0)`);
+        p.fillStyle = g; p.fillRect(x - s, y - s, s * 2, s * 2);
+      });
+    }
+    p.lineCap = 'round';
+    for (let k = 0; k < 420; k++) {
+      const len = 30 + r() * 110, a = r() * .5 - .25;
+      p.strokeStyle = r() > .5 ? `rgba(255,240,218,${r() * .035})` : `rgba(26,17,11,${r() * .05})`;
+      p.lineWidth = 1 + r() * 5;
+      around(r() * w, r() * h, 130, (x, y) => { p.beginPath(); p.arc(x, y + len, len, a - 1.8, a - 1.2); p.stroke(); });
+    }
+    for (let k = 0; k < 9000; k++) { p.fillStyle = r() > .5 ? `rgba(255,240,220,${r() * .12})` : `rgba(18,11,7,${r() * .16})`; p.fillRect(r() * w, r() * h, 1 + r() * 1.4, 1); }
+  }, { srgb: true, repeat: [5, 2.4] });
 }
 
-export function createRoom(scene, cabinet) {
-  const m = (color, roughness = .8, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-  const wood = m('#3c2619'), sideWood = m('#281710'), floorMat = m('#2a1c14'), shelfMat = m('#53351f');
-  wood.map = shelfMat.map = makeWoodgrain();
+/* Lays one continuous walnut texture across a box, sized in room units. */
+function grain(geometry, along, across, offset = 0) {
+  const { position: p, normal: n, uv } = geometry.attributes;
+  for (let i = 0; i < p.count; i++) {
+    const side = Math.abs(n.getX(i)) > .5, top = Math.abs(n.getY(i)) > .5;
+    uv.setXY(i, (side ? p.getZ(i) : p.getX(i)) * along + .31 + offset, (top ? p.getZ(i) : p.getY(i)) * across + .5 + offset);
+  }
+}
+
+export function createRoom(scene, materials, { cup: withCup = true } = {}) {
+  const { cabinet } = materials;
+  // Matt surfaces cover most of the screen, so they skip the cost of gloss.
+  const m = (color, roughness = .8) => (roughness >= .8 ? new THREE.MeshLambertMaterial({ color }) : new THREE.MeshStandardMaterial({ color, roughness }));
+  const wall = m('#ffffff', .95), sideWood = m('#5d4f45', .9), floorMat = m('#4a3d34', .74), shelfMat = m('#87766a', .74);
+  const joinery = m('#6a584c', .8);
+  for (const w of [sideWood, floorMat, shelfMat, joinery]) w.map = materials.walnut.map;
+  wall.map = plaster('#6b594b');
   const block = (w, h, d, material, x, y, z, cast = true) => {
     const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
     o.position.set(x, y, z); o.receiveShadow = true; o.castShadow = cast;
@@ -46,39 +66,39 @@ export function createRoom(scene, cabinet) {
   };
 
   /* Walls, floor and shelves */
-  block(30, 14, .34, wood, 0, 2, -3.5, false);
-  block(30, .16, 25, floorMat, 0, -.12, -1.5, false);
+  block(30, 14, .34, wall, 0, 2, -3.5, false);
+  const floor = block(30, .16, 25, floorMat, 0, -.12, -1.5, false).geometry;
+  { const { position: p, uv } = floor.attributes; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getZ(i) * .16, p.getX(i) * 1.3); }
+  block(30, .15, .05, joinery, 0, .03, -3.31, false);
   const seam = m('#120b07', 1);
   for (let x = -14; x < 15; x += .7) block(.012, .003, 24, seam, x, -.03, -1.6, false);
-  block(8.8, 3.2, .20, sideWood, 0, 2.6, -3.09);
-  for (const y of [1.03, 2.57, 4.1]) block(8.95, .14, .48, shelfMat, 0, y, -2.79);
-  for (const x of [-4.45, -2.967, -1.483, 0, 1.483, 2.967, 4.45]) block(.13, 3.15, .52, shelfMat, x, 2.55, -2.8);
+  grain(block(8.8, 3.2, .20, sideWood, 0, 2.6, -3.09).geometry, .24, .9, .2);
+  for (const y of [1.03, 2.57, 4.1]) grain(block(8.95, .14, .48, shelfMat, 0, y, -2.79).geometry, .3, 1.3, y);
+  for (const x of [-4.45, -2.967, -1.483, 0, 1.483, 2.967, 4.45]) grain(block(.13, 3.15, .52, shelfMat, x, 2.55, -2.8).geometry, 1.2, .3, x * .3);
   const shelfGlow = new THREE.MeshBasicMaterial({ color: 0xb88251, transparent: true, opacity: .26, depthWrite: false });
   for (const y of [1.10, 2.64, 4.17]) {
     const strip = new THREE.Mesh(new THREE.BoxGeometry(8.55, .018, .028), shelfGlow);
     strip.position.set(0, y, -2.50); scene.add(strip);
   }
-  block(8, .025, 4.2, m('#4c352c', .95), 0, -.015, 2.4, false);
+  block(8, .025, 4.2, m('#2a241e', 1), 0, -.015, 2.4, false);
 
   /* Speakers */
-  const cone = m('#101013');
-  for (const x of [-5.6, 5.6]) {
-    block(.83, 1.55, .75, m('#29221d'), x, .93, -2.4);
-    const speaker = new THREE.Mesh(new THREE.TorusGeometry(.25, .052, 10, 32), cone);
-    speaker.position.set(x, 1.15, -1.99); scene.add(speaker);
-    const tweeter = new THREE.Mesh(new THREE.SphereGeometry(.10, 16, 12), cone);
-    tweeter.position.set(x, 1.64, -1.99); scene.add(tweeter);
-  }
+  const speakers = [-5.6, 5.6].map(x => {
+    const speaker = createSpeaker(materials);
+    speaker.position.set(x, 0, -2.4);
+    scene.add(speaker);
+    return speaker;
+  });
 
   /* Sideboard, globe lamp and plant */
-  block(2.1, .18, .78, m('#74523b'), 6.7, .75, -2.5);
-  ['#99745a', '#5b5346', '#c7a37e', '#584238'].forEach((c, i) => block(.62, .075, .38, m(c), 6.4, .9 + i * .08, -2.4));
+  grain(block(2.1, .18, .78, shelfMat, 6.7, .75, -2.5).geometry, .3, 1.3);
+  ['#6f5645', '#4b463c', '#93816b', '#46362e'].forEach((c, i) => block(.62, .075, .38, m(c), 6.4, .9 + i * .08, -2.4));
   const globeMat = new THREE.MeshStandardMaterial({ color: 0xffd9a2, emissive: 0xffb16b, emissiveIntensity: 1.6, roughness: 1 });
   const globe = new THREE.Mesh(new THREE.SphereGeometry(.29, 24, 14), globeMat);
   globe.position.set(7.18, 1.22, -2.3); scene.add(globe);
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(.29, .29, .5, 40), m('#78543a'));
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(.29, .29, .5, 40), joinery);
   pot.position.set(6.8, .33, -2.65); scene.add(pot);
-  const leaves = m('#47604a', .93);
+  const leaves = m('#35473a', .8);
   for (let i = 0; i < 9; i++) {
     const a = i * Math.PI * 2 / 9;
     const leaf = new THREE.Mesh(new THREE.SphereGeometry(.15, 10, 8), leaves);
@@ -88,42 +108,40 @@ export function createRoom(scene, cabinet) {
     scene.add(leaf);
   }
 
-  /* Paper screens */
-  const naturalWall = m('#493329', .97), slat = m('#33241a', .85);
-  for (const sideX of [-9.3, 9.3]) {
-    block(3, 4.65, .13, naturalWall, sideX, 2.31, -3.20, false);
-    const paper = new THREE.Mesh(new THREE.PlaneGeometry(2.63, 3.92),
-      new THREE.MeshStandardMaterial({ color: 0xcbb8a0, roughness: 1, transparent: true, opacity: .56, side: THREE.DoubleSide }));
-    paper.position.set(sideX, 2.26, -3.105); scene.add(paper);
+  /* The window on the left, and its paper screen on the right */
+  const slat = m('#33241a', .85);
+  const paper = new THREE.MeshStandardMaterial({ color: 0xcbb8a0, roughness: 1, transparent: true, opacity: .56, side: THREE.DoubleSide });
+  const view = createWindowView(2.63, 3.92);
+  for (const [sideX, pane] of [[-8.15, view], [9.3, new THREE.Mesh(new THREE.PlaneGeometry(2.63, 3.92), paper)]]) {
+    grain(block(3, 4.65, .13, joinery, sideX, 2.31, -3.20, false).geometry, .5, .16, .4);
+    pane.position.set(sideX, 2.26, -3.105); scene.add(pane);
     for (let j = 0; j < 5; j++) block(2.65, .042, .035, slat, sideX, .47 + j * .89, -3.065, false);
     for (let j = -1; j <= 1; j++) block(.036, 3.96, .035, slat, sideX + j * .86, 2.26, -3.06, false);
   }
 
-  /* Hanging lantern */
-  const wire = new THREE.Mesh(new THREE.CylinderGeometry(.011, .011, .95, 10), slat);
-  wire.position.set(5.3, 4.55, -2.05); scene.add(wire);
-  const lanternMat = new THREE.MeshStandardMaterial({ color: '#c09b6d', roughness: .84, emissive: '#ffb877', emissiveIntensity: 0 });
-  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(.38, .27, .55, 28, 1), lanternMat);
-  lantern.position.set(5.3, 3.91, -2.05); scene.add(lantern);
+  /* Hanging lamp */
+  const lamp = createLamp(materials);
+  lamp.root.position.set(5.3, 3.91, -2.05);
+  scene.add(lamp.root);
 
   /* Cabinet the turntable stands on */
   for (const [w, h, d, y] of [[5.4, .84, 2.35, .23], [5.55, .13, 2.48, .73]]) {
-    const { geometry } = block(w, h, d, cabinet, 0, y, 2.4), { position: p, normal: n, uv } = geometry.attributes;
-    for (let i = 0; i < p.count; i++) {
-      const side = Math.abs(n.getX(i)) > .5, top = Math.abs(n.getY(i)) > .5;
-      uv.setXY(i, (side ? p.getZ(i) : p.getX(i)) * .17 + .31, (top ? p.getZ(i) : p.getY(i)) * .68 + .5);
-    }
+    grain(block(w, h, d, cabinet, 0, y, 2.4).geometry, .17, .68);
   }
+
+  /* A cup of coffee beside the turntable */
+  const cup = withCup ? createCup() : null;
+  if (cup) { cup.root.position.set(1.72, .795, 2.05); scene.add(cup.root); }
 
   /* Lights. Colours and levels come from the atmosphere. */
   const hemi = new THREE.HemisphereLight(); scene.add(hemi);
   const ambient = new THREE.AmbientLight(); scene.add(ambient);
-  const lamp = new THREE.SpotLight(0xffffff, 0, 22, Math.PI / 3.5, .76, 1);
-  lamp.position.set(0, 6.6, 4); lamp.target.position.set(0, 1.8, -1.4);
-  lamp.castShadow = true;
-  lamp.shadow.mapSize.set(2048, 2048);
-  lamp.shadow.bias = -.0012; lamp.shadow.normalBias = .03; lamp.shadow.radius = 3;
-  scene.add(lamp, lamp.target);
+  const fill = new THREE.SpotLight(0xffffff, 0, 22, Math.PI / 3.5, .76, 1);
+  fill.position.set(0, 6.6, 4); fill.target.position.set(0, 1.8, -1.4);
+  fill.castShadow = true;
+  fill.shadow.mapSize.set(2048, 2048);
+  fill.shadow.bias = -.0012; fill.shadow.normalBias = .03; fill.shadow.radius = 3;
+  scene.add(fill, fill.target);
   // A narrow key from behind the deck. It rakes across the platter and stays off the shelves.
   const key = new THREE.SpotLight(0xffffff, 0, 12, .36, .85, 1.6);
   key.target.position.set(0, 1.1, 2.4);
@@ -132,13 +150,22 @@ export function createRoom(scene, cabinet) {
   key.shadow.camera.near = 1.5; key.shadow.camera.far = 8;
   key.shadow.bias = -.0004; key.shadow.normalBias = .004; key.shadow.radius = 4;
   scene.add(key, key.target);
+  // Daylight or street light through a window out of frame, behind you.
+  const sun = new THREE.SpotLight(0xffffff, 0, 0, .40, .25, 0);
+  sun.target.position.set(.4, 1.9, -2.4);
+  sun.map = sunSlide();
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 4; sun.shadow.camera.far = 24;
+  sun.shadow.bias = -.0008; sun.shadow.normalBias = .02; sun.shadow.radius = 3;
+  scene.add(sun, sun.target);
   const lights = {
-    hemi, ambient, lamp, key,
-    side: point(-4, 2.5, 3.4, 9), glow: point(-5, 3.2, .6, 9),
-    globe: point(7.18, 1.22, -2.3, 6), lantern: point(5.3, 3.73, -1.95, 9),
+    hemi, ambient, fill, key, sun,
+    side: point(-6.4, 2.7, -1.3, 12),
+    globe: point(7.18, 1.22, -2.3, 6), lamp: point(5.3, 3.60, -1.85, 11),
     shelfTop: point(0, 3.4, -.9, 5), shelfLow: point(0, 1.8, -.9, 5),
   };
-  return { lights, shelfGlow, lanternMat, globeMat };
+  return { lights, shelfGlow, globeMat, view, paper, lamp, speakers, cup };
 }
 
 /* Printed card stands in until the artwork arrives, or if it never does. */

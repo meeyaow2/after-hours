@@ -20,15 +20,15 @@ Work happens on `develop/listening-room`. `main` is the live site and changes on
 
 | Phase | Scope | State |
 | --- | --- | --- |
-| 1. Foundation | Modules, reversible motion, persistent playback, separate volumes, fallback, tests | Built, in review |
-| 2. Visual realism | Turntable remodelled. Shelves, camera and layout unchanged | Built, in review |
-| 3. Atmospheres and objects | Selector, slow cross-fades, rain and daylight in the room, ambience, working lamp and speakers | Lighting presets built for review; the rest waits for approval |
+| 1. Foundation | Modules, reversible motion, persistent playback, separate volumes, fallback, tests | Built |
+| 2. Visual realism | Turntable remodelled. Shelves, camera and layout unchanged | Turntable approved |
+| 3. Atmospheres and objects | Selector, slow cross-fades, rain and daylight in the room, ambience, working lamp and speakers | Built, waiting for Amanda's interactive review |
 | 4. Listening | Moods, favourites, recently played, surprise, notes, light queue | Not started |
 | 5. Final checks | Real phones, Safari, a real graphics card, final performance pass | Not started |
 
 ## Decisions for Amanda
 
-1. Is the turntable approved?
-2. The songs in `assets/audio/`: license them, or move them to Spotify only?
-3. A record crate, a coffee cup and a clock would each be a new object in the room. Which, if any, should be added?
-4. Which records are Amanda's picks, and which belong to each mood?
+1. Do the atmospheres, speakers and lamp feel right when used, not only in screenshots?
+2. Play the twelve records through Spotify, as [`MUSIC.md`](MUSIC.md) recommends?
+3. Does the coffee cup stay?
+4. Later, after the review: Amanda's picks and moods. The record crate and clock are on hold.

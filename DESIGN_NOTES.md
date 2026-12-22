@@ -8,13 +8,38 @@ After Hours is an interactive, first-person listening room. Instead of choosing 
 
 - **Physical first.** A sleeve comes off the shelf, the disc leaves the sleeve, and the disc lands on the spindle. The label always matches the cover.
 - **Nothing snaps.** A record's whole journey depends on one number, so turning back halfway runs the same path in reverse.
-- **The machine tells the truth.** The platter turns and the needle drops only while a song is really playing. The arm moves inwards with the song. When a song can only play through Spotify, the page says so and the turntable stays still.
+- **The machine tells the truth.** The platter turns and the needle drops only while a song is really playing. The arm moves inwards with the song. With Spotify, it waits for Spotify's player to report that a song is playing. If that report isn't available, the page says so and the turntable stays still.
 - **Leave without stopping.** Going back to the shelves keeps the music on. Only Stop, or another record, ends it.
-- **No surprises.** Nothing plays until someone presses play.
+- **No surprises.** Nothing plays until someone presses play. Room sound is off until asked for.
 
 ## The room
 
 The shelves, sleeves, camera and composition are approved. Their positions are checked by a test, and no shelf or piece of furniture is added without Amanda's approval.
+
+Behind them, the wall is plain earthen plaster. It replaced a painted wood pattern that hid the change of light. The window on the left was a paper screen. It moved in by about one scene unit so that a slice of it shows at laptop width.
+
+## Atmospheres
+
+Each one changes where the light comes from, not only its colour. No filter is laid over the picture.
+
+| Atmosphere | Main light | Lamp starts | Room sound |
+| --- | --- | --- | --- |
+| Golden Hour | Low sun through a lattice window behind the viewer, casting long shadows across the shelves | Off | Evening insects and a breeze |
+| Rainy Night | Cool grey light from the window, with rain on the glass | On | Rain on the window |
+| Midnight Sessions | Hanging lamp and shelf lights only. The corners stay dark | On | A quiet bar, late |
+| Slow Mornings | High, soft daylight that fills the room | Off | Birds and a light breeze |
+
+- The selector sits beside Sound in the bottom corner. Its menu clears the shelves and the turntable.
+- Changing atmosphere takes about two and a half seconds. Lights, reflections, view and room sound blend together. The record, its position and the jazz carry on.
+- The choice is remembered on the device. So is the lamp, separately for each atmosphere.
+- Slow Mornings uses dark text, because cream would vanish on a pale wall.
+
+## Things that respond
+
+- **Lamp.** Turning it off also takes its share of light away from the walls and the turntable.
+- **Speakers.** They open the sound controls: record, background jazz, room sound and Mute all.
+- **Cup.** Its steam fades over 80 seconds. Pressing it brings a fresh one. The cup is optional: `?cup=off` shows the room without it.
+- The speaker cones don't move. Movement would suggest sound that may not be playing.
 
 ## The turntable
 
@@ -28,20 +53,21 @@ The shelves, sleeves, camera and composition are approved. Their positions are c
 
 - Every sleeve is a real button laid over its 3D counterpart, so a keyboard or screen reader uses the same room. Arrow keys move along the shelves, Enter takes a record, Escape returns and Space plays or pauses.
 - Focus moves to the player and back to the record it came from. Changes are announced.
-- Reduced motion replaces journeys with a direct change.
+- Reduced motion replaces journeys and fades with a direct change, and keeps rain and steam still.
 - Phones get a cover grid with titles. Tiny 3D sleeves are hard to tap.
 - Without WebGL, or if the graphics fail partway through a song, a flat room takes over and the music carries on.
 
 ## Limits
 
-- Spotify's player can't be started, stopped or turned down from this page.
+- Spotify's player can't be turned down from this page, and jazz and room sound step aside while it plays. See [`docs/MUSIC.md`](docs/MUSIC.md).
+- Rain and steam stop on a device that can't draw them smoothly.
 - iPhones ignore volume set by a web page, so the page points to the phone's own buttons.
 
 ## Portfolio presentation
 Show the journey from an ordinary streaming interface to an immersive first-person interaction:
 1. Initial interaction problem: music selection felt like choosing cards.
 2. Design decision: records should be objects in a room and respond to hover and selection.
-3. Playback limitation: an embedded commercial player cannot be controlled by custom hardware controls.
+3. Playback limitation: an embedded commercial player offers only some controls, and no volume.
 4. Solution: progressive source disclosure and direct-play modes where legal and technically supported.
 5. Iterations: sleeve geometry, center alignment, human-hand artwork, camera transitions, and responsive controls.
 

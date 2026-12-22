@@ -130,16 +130,75 @@ test('the keys on the turntable itself start and stop the record', async ({ page
   await expect.poll(() => status(page)).toBe('ready');
 });
 
-test('changing atmosphere keeps the record and the music', async ({ page }) => {
+test('each atmosphere lights the room differently, and none interrupts the record', async ({ page }) => {
   await open(page);
   await record(page, 3).click();
   await seated(page);
   await page.locator('#start').click();
   await expect.poll(() => status(page)).toBe('playing');
+  await takeOverClock(page);
+  const brightness = {};
   for (const a of ['golden-hour', 'rainy-night', 'slow-mornings', 'midnight-sessions']) {
-    await page.evaluate(a => afterHours.room.setAtmosphere(a), a);
-    expect(await page.evaluate(() => [afterHours.loaded, afterHours.player.status, afterHours.room.seated()])).toEqual([3, 'playing', true]);
+    const before = await page.evaluate(() => afterHours.player.position);
+    await page.locator('#roomToggle').click();
+    await page.locator(`[value="${a}"]`).check();
+    await page.keyboard.press('Escape');
+    const now = await page.evaluate(() => {
+      const { frame, renderer, scene, camera } = afterHours.room.debug;
+      frame();
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, camera);
+      const c = document.createElement('canvas'); c.width = c.height = 32;
+      const p = c.getContext('2d'); p.drawImage(renderer.domElement, 0, 0, 32, 32);
+      const d = p.getImageData(0, 0, 32, 32).data;
+      let light = 0, warmth = 0;
+      for (let i = 0; i < d.length; i += 4) { light += d[i] + d[i + 1] + d[i + 2]; warmth += d[i] - d[i + 2]; }
+      return { light, warm: warmth / light, state: [afterHours.loaded, afterHours.player.status, afterHours.room.seated()], position: afterHours.player.position };
+    });
+    expect(now.state, a).toEqual([3, 'playing', true]);
+    expect(now.position, a).toBeGreaterThanOrEqual(before);
+    brightness[a] = now;
   }
+  const { 'golden-hour': gold, 'rainy-night': rain, 'slow-mornings': morning, 'midnight-sessions': midnight } = brightness;
+  expect(morning.light).toBeGreaterThan(gold.light * 1.4);
+  expect(gold.light).toBeGreaterThan(midnight.light);
+  expect(rain.warm).toBeLessThan(Math.min(gold.warm, midnight.warm));
+});
+
+test('light and reflections blend when the atmosphere changes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, '?atmosphere=midnight-sessions');
+  await takeOverClock(page);
+  const r = await page.evaluate(() => {
+    const { debug } = afterHours.room, levels = [];
+    afterHours.room.setAtmosphere('slow-mornings');
+    for (let k = 0; k < 30 && (debug.fading || !k); k++) { debug.advance(100); levels.push(debug.light.hemi.level); }
+    return { levels, fading: debug.fading };
+  });
+  expect(r.fading).toBe(false);
+  expect(r.levels.length).toBeGreaterThan(20);
+  r.levels.slice(1).forEach((v, i) => { expect(v).toBeGreaterThanOrEqual(r.levels[i]); expect(v - r.levels[i]).toBeLessThan(0.8); });
+});
+
+test('the lamp, speakers and cup can be used, and the lamp changes the room', async ({ page }) => {
+  await open(page, '?atmosphere=rainy-night');
+  const lamp = page.locator('[data-prop=lamp]');
+  const light = () => page.evaluate(() => { const { room, lamp } = afterHours.room.debug; return { lamp, point: room.lights.lamp.intensity, fill: room.lights.fill.intensity, shade: room.lamp.shade.emissiveIntensity }; });
+  const on = await light();
+  await expect(lamp).toHaveAccessibleName('Switch the lamp off');
+  await lamp.click();
+  const off = await light();
+  expect(off).toMatchObject({ lamp: 0, point: 0, shade: 0 });
+  expect(off.fill).toBeLessThan(on.fill);
+  await expect(lamp).toHaveAccessibleName('Switch the lamp on');
+  await page.locator('[data-prop=left]').click();
+  await expect(page.locator('#soundTitle')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#soundPanel')).toBeHidden();
+  await page.locator('[data-prop=cup]').click();
+  await expect(page.locator('#live')).toContainText('fresh cup');
+  await record(page, 0).click();
+  await expect(page.locator('#props')).toHaveAttribute('inert', '');
 });
 
 test('no frames are drawn while nothing moves', async ({ page }) => {
@@ -149,6 +208,24 @@ test('no frames are drawn while nothing moves', async ({ page }) => {
   const before = await count();
   await page.waitForTimeout(1500);
   expect(await count()).toBe(before);
+});
+
+test('rain and steam move gently, and the room rests once they stop', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, '?atmosphere=midnight-sessions');
+  await takeOverClock(page);
+  const r = await page.evaluate(() => {
+    const { weather, room, frame } = afterHours.room.debug;
+    frame();
+    const steaming = weather(1);
+    for (let k = 0; k < 100; k++) weather(1);
+    const cooled = weather(1);
+    const at = () => room.view.material.uniforms.time.value;
+    const before = at();
+    weather(1);
+    return { steaming, cooled, dry: at() === before };
+  });
+  expect(r).toEqual({ steaming: true, cooled: false, dry: true });
 });
 
 test('losing the graphics context mid-song moves to the flat room without stopping', async ({ page }) => {
