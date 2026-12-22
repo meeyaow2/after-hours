@@ -55,7 +55,7 @@ test('music carries on at the shelves until stopped or swapped', async ({ page }
   await expect(page.locator('#nowSong')).toHaveText('BIRDS OF A FEATHER');
   await page.keyboard.press('Escape');
   await expect(page.locator('#game')).toHaveAttribute('data-view', 'shelves');
-  expect(await status(page)).toBe('playing');
+  expect(await status(page), await page.evaluate(() => afterHours.player.audio.error?.message)).toBe('playing');
   await page.locator('#nowStart').click();
   await expect.poll(() => status(page)).toBe('paused');
   await page.locator('#nowStart').click();
@@ -76,10 +76,12 @@ test('record and jazz volumes are separate, and jazz yields as chosen', async ({
   await record(page, 0).click();
   await seated(page);
   await page.locator('#masterVolume').fill('80');
-  expect(await page.evaluate(() => [afterHours.jazz.audio.volume, afterHours.jazz.playing])).toEqual([0.2, true]);
+  const jazz = await page.evaluate(() => ({ volume: afterHours.jazz.audio.volume, playing: afterHours.jazz.playing }));
+  expect(jazz.volume).toBeCloseTo(0.2, 3);
+  expect(jazz.playing).toBe(true);
   await page.locator('#start').click();
   await expect.poll(() => page.evaluate(() => afterHours.jazz.audio.paused)).toBe(true);
-  await expect.poll(() => page.evaluate(() => afterHours.player.audio.volume)).toBe(0.8);
+  await expect.poll(() => page.evaluate(() => afterHours.player.audio.volume)).toBeCloseTo(0.8, 3);
   await page.locator('#stop').click();
   await expect.poll(() => page.evaluate(() => afterHours.jazz.status)).toBe('playing');
   await page.reload();

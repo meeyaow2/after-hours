@@ -28,6 +28,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
+      # Firefox stops playback when the machine has no sound device.
+      - name: Add a virtual sound device
+        if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y pulseaudio pulseaudio-utils
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=silent
+          pactl set-default-sink silent
       - run: npx playwright test --project=${{ matrix.browser }}
       - name: Upload failure details
         if: failure()
