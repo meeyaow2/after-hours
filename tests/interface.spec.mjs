@@ -139,7 +139,8 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   await page.locator('#start').click();
   await expect.poll(() => status(page)).toBe('playing');
   expect(await page.evaluate(() => afterHours.player.audio.src)).toMatch(/^blob:/);
-  expect(sent.filter(r => !/^GET blob:/.test(r))).toEqual([]);
+  // The house record it replaced may still be arriving. Nothing else is asked for.
+  expect(sent.filter(r => !/^GET (blob:\S+|http:\/\/127\.0\.0\.1:\d+\/assets\/music\/[a-z-]+\.mp3)$/.test(r))).toEqual([]);
   await page.locator('#back').click();
   await record(page, 4).click();
   await expect(page.locator('#kind')).toHaveText('House record');       // only the record it was added to
