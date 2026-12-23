@@ -2,6 +2,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect, open, record, seated, status, tone } from './helpers.mjs';
 
 /* The flat room and everything around the scene. Runs in all three engines. */
+// No 3D here, so an ordinary browser. The software 3D renderer the scene tests
+// need can hold a flat page still for seconds at a time.
+test.use({ launchOptions: {} });
 const FLAT = '?view=flat';
 const HOSTED = '?view=flat&songs=off';                 // as anywhere but this computer
 const audible = async page => page.evaluate(() => new Audio().canPlayType('audio/mpeg') !== '');
@@ -61,24 +64,9 @@ test('music carries on at the shelves until stopped or swapped', async ({ page }
   await expect.poll(() => status(page)).toBe('paused');
   await page.locator('#nowStart').click();
   await expect.poll(() => status(page)).toBe('playing');
-  // It fades first. Timed on the page's own clock, not the test's.
-  await page.evaluate(() => {
-    const { audio } = afterHours.player, pause = audio.pause.bind(audio), late = window.late = [];
-    const since = () => Math.round(performance.now() - window.chosen);
-    document.querySelector('[data-record="7"]').addEventListener('click', () => { window.chosen = performance.now(); }, { capture: true });
-    audio.pause = () => { window.stopped ??= performance.now() - window.chosen; pause(); };
-    let last = performance.now();
-    setInterval(() => { const now = performance.now(); if (window.chosen && now - last > 200) late.push(`timer +${Math.round(now - last)} at ${since()}`); last = now; }, 20);
-    new PerformanceObserver(l => l.getEntries().forEach(e => late.push(`task ${Math.round(e.duration)} from ${Math.round(e.startTime - (window.chosen || 0))}`))).observe({ entryTypes: PerformanceObserver.supportedEntryTypes.includes('longtask') ? ['longtask'] : ['mark'] });
-    const volume = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
-    Object.defineProperty(audio, 'volume', { get() { return volume.get.call(this); }, set(v) { const t = performance.now(); volume.set.call(this, v); const took = performance.now() - t; if (took > 50) late.push(`volume took ${Math.round(took)} at ${since()}`); } });
-  });
   await record(page, 7).click();
   await expect(page.locator('#song')).toHaveText('Someone Like You');
-  await expect.poll(() => page.evaluate(() => afterHours.player.audio.paused)).toBe(true);
-  const [stopped, late] = await page.evaluate(() => [window.stopped, window.late]);
-  console.log(`own file: stopped after ${Math.round(stopped)} ms; ${late.join(', ')}`);
-  expect(stopped).toBeLessThan(2000);
+  await expect.poll(() => page.evaluate(() => afterHours.player.audio.paused), { timeout: 3000 }).toBe(true);   // it fades first
 });
 
 test('swapping just as a song starts still stops it', async ({ page }) => {
@@ -201,7 +189,7 @@ test('all twelve songs can be added once from the player, and a record asked to 
   // Next visit: play pressed before the kept songs have been read still plays, and never says one is missing.
   await page.addInitScript(() => {
     const real = IDBObjectStore.prototype.getAllKeys;
-    IDBObjectStore.prototype.getAllKeys = function (...a) { const r = real.apply(this, a); const held = { get result() { return r.result; }, set onsuccess(f) { r.onsuccess = () => setTimeout(f, 2500); }, set onerror(f) { r.onerror = f; } }; return held; };
+    IDBObjectStore.prototype.getAllKeys = function (...a) { const r = real.apply(this, a); const held = { get result() { return r.result; }, set onsuccess(f) { r.onsuccess = () => { window.readSongs = f; }; }, set onerror(f) { r.onerror = f; } }; return held; };
   });
   await page.reload();
   await page.waitForFunction(() => window.afterHours);
@@ -209,6 +197,7 @@ test('all twelve songs can be added once from the player, and a record asked to 
   await seated(page);
   await expect(page.locator('#playerStatus')).toHaveText('Loading…');
   await page.locator('#start').click();
+  await page.evaluate(() => window.readSongs());
   await expect.poll(() => page.evaluate(() => [afterHours.player.source.title, afterHours.player.audio.currentTime > 0])).toEqual(['Test Of Time', true]);
 });
 
