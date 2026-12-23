@@ -7,7 +7,7 @@ Each record plays its own song. Background jazz is separate, with its own contro
 | Where the site runs | What the record plays |
 | --- | --- |
 | On your own computer (`npm start`) | The original file in `assets/audio/` |
-| Anywhere else, including the preview | The visitor's own copy, added on their device. Without one, the turntable stays still and the player says why |
+| Anywhere else, including the live site | The visitor's own copy, added on their device. Without one, the turntable stays still and the player says why |
 
 - A visitor's own copy always comes first, on your computer too.
 - No other music is ever put in a record's place.
@@ -45,24 +45,24 @@ Five public domain recordings by the U.S. Army Blues and the U.S. Air Force's Ai
 | Question | Answer |
 | --- | --- |
 | Do the files exist? | Yes. The same twelve MP3s, about 44 MB, are on `main` and on the development branch, added in commit `11a3986` |
-| Do they play? | Yes. All twelve decode without errors from start to finish, and start playing in the original page and the current one. The two `.mp4` files are 912 bytes each, hold no music and are not used |
+| Do they play? | Yes. All twelve decode without errors from start to finish, and start playing when the site runs on your own computer. The two `.mp4` files are 912 bytes each, hold no music and are not used |
 | Are they cleared for public hosting? | No licence is recorded for any of them. Several files' tags name YouTube channels |
 
 ### Where the public can get them now
 
 | Place | State |
 | --- | --- |
-| Live site | Plays all twelve, and anyone can download them |
+| Live site | The page doesn't play or request them, but the files can still be downloaded by address |
 | Public repository | Downloadable from both branches, and from history even after deletion |
-| Private preview | Not included |
+| Preview | Not included |
 
-What has to happen before publishing is in [`LAUNCH.md`](LAUNCH.md).
+What is still to be settled is in [`LAUNCH.md`](LAUNCH.md).
 
 ### Album artwork
 
-No artwork is stored in the repository. The development branch links to Apple's image server. The live site links to nine websites, including shops and radio stations. Album artwork belongs to the labels and artists either way.
+No artwork is stored in the repository. The covers are linked from Apple's image server. Album artwork belongs to the labels and artists either way.
 
-Amanda has chosen to keep the album covers. That needs permission before publishing. The choices are:
+Amanda has chosen to keep the album covers. That needs permission. The choices are:
 
 | Option | Effect |
 | --- | --- |

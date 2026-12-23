@@ -1,21 +1,20 @@
-# Before public launch
+# Launch notes
 
-What is left between `develop/listening-room` and the live site. Nothing here happens without Amanda's approval. This is a practical summary, not legal advice.
+The new listening room became the live site in December 2026, when Amanda approved merging it into `main`. Amanda also chose to keep the album covers and every file in `assets/audio/`. The rights questions below are still open. This is a practical summary, not legal advice.
 
-## Must be settled first
+## Still to be settled
 
 | # | Requirement | Why | Ways to settle it |
 | --- | --- | --- | --- |
-| 1 | **The twelve MP3s must not be on the public site** | GitHub Pages publishes every file on `main`. Merging this branch as it is would stop the page playing them, but anyone could still download them | Delete them from the branch before merging, keeping private copies, or get permission for each song |
-| 2 | **The live site needs the same fix** | It plays and serves all twelve today, with no licence on record | Merge after step 1, or remove the files from `main` sooner |
-| 3 | **Old copies in the repository's history** | Deleting files leaves them downloadable from commit `11a3986`, because the repository is public | Rewrite history, start a clean public repository, or make this one private. A free GitHub plan takes the site down when its repository goes private |
-| 4 | **Permission for the album covers** | They belong to the labels and artists. Linking to Apple's server instead of hosting them isn't permission | Ask the twelve rights holders, or use the sleeves drawn for this project (`?covers=own`) |
+| 1 | **The twelve MP3s can still be downloaded** | The page no longer plays or requests them, but GitHub Pages publishes every file on `main` | Get permission for each song, or remove the files and keep private copies |
+| 2 | **Old copies in the repository's history** | Deleting files leaves them downloadable from commit `11a3986`, because the repository is public | Rewrite history, start a clean public repository, or make this one private. A free GitHub plan takes the site down when its repository goes private |
+| 3 | **Permission for the album covers** | They belong to the labels and artists. Linking to Apple's server instead of hosting them isn't permission | Ask the twelve rights holders, or use the sleeves drawn for this project (`?covers=own`) |
 
 ### If a song is to play publicly
 
 Each song needs two permissions: one for the recording, usually from the label, and one for the song itself, from its publisher. Ask for on-demand streaming on a named website, in every country, and for how long. Keep the written licences. A streaming subscription or a bought download doesn't include these rights.
 
-Visitors adding their own files need no licence from the site, because the site never receives or shares the files. This is the quickest route to launch.
+Visitors adding their own files need no licence from the site, because the site never receives or shares the files. This is how the live site works.
 
 ## Should be checked
 
@@ -34,11 +33,4 @@ Visitors adding their own files need no licence from the site, because the site 
 
 ## Public preview
 
-`node tools/make-preview.mjs <new folder>` builds a copy of this branch, file for file, without the twelve songs. It shows the album covers as this branch does, through links to Apple's server, at Amanda's request. They still need permission (item 4). It is online at https://meeyaow2.github.io/after-hours/preview/, from the `preview/` folder on `main`, beside the unchanged live site. It doesn't follow this branch by itself: GitHub Pages publishes `main` only, so each update is a commit to `main` and needs Amanda's approval.
-
-## Launch steps
-
-1. Amanda finishes the interactive review.
-2. Settle items 1 to 4.
-3. Test on real devices.
-4. Merge into `main`, then check the live site: no request for `assets/audio/`, and those addresses return "not found".
+`node tools/make-preview.mjs <new folder>` builds a copy of the site, file for file, without the twelve songs. The copy in `preview/` on `main`, at https://meeyaow2.github.io/after-hours/preview/, is for reviewing changes before they reach the live site. It changes only when that folder does.
