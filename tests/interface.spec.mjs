@@ -61,9 +61,19 @@ test('music carries on at the shelves until stopped or swapped', async ({ page }
   await expect.poll(() => status(page)).toBe('paused');
   await page.locator('#nowStart').click();
   await expect.poll(() => status(page)).toBe('playing');
+  // It fades first. Timed on the page's own clock, because a machine with no sound
+  // device can hold the whole browser up for seconds once the audio is let go.
+  await page.evaluate(() => {
+    const { audio } = afterHours.player, pause = audio.pause.bind(audio);
+    document.querySelector('[data-record="7"]').addEventListener('click', () => { window.chosen = performance.now(); }, { capture: true });
+    audio.pause = () => { window.stopped ??= performance.now() - window.chosen; pause(); window.held ??= performance.now() - window.chosen; };
+  });
   await record(page, 7).click();
   await expect(page.locator('#song')).toHaveText('Someone Like You');
-  await expect.poll(() => page.evaluate(() => afterHours.player.audio.paused), { timeout: 3000 }).toBe(true);   // it fades first
+  await expect.poll(() => page.evaluate(() => afterHours.player.audio.paused)).toBe(true);
+  const [stopped, held] = await page.evaluate(() => [window.stopped, window.held]);
+  console.log(`own file: stop asked for after ${Math.round(stopped)} ms, done after ${Math.round(held)} ms`);
+  expect(stopped).toBeLessThan(2000);
 });
 
 test('swapping just as a song starts still stops it', async ({ page }) => {
