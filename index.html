@@ -1,888 +1,174 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#18110d"><title>After Hours — Your Quiet Listening Space</title><meta name="description" content="After Hours is a quiet space to escape the noise. Pick a record, settle in, and listen at your own pace in an immersive vinyl listening room."><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=Cormorant+Garamond:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#130f0d;color:#eadbc7;font-family:'DM Sans',sans-serif;overflow:hidden}button{font:inherit;cursor:pointer}button:focus-visible{outline:2px solid #ead19c;outline-offset:4px}.game{width:100vw;height:100dvh;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 20%,#816143 0%,#463223 32%,#201711 70%,#100d0c 100%);isolation:isolate}.room{position:absolute;inset:0;transition:transform 1.05s cubic-bezier(.2,.7,.14,1),opacity .6s;transform-origin:50% 72%}.game.playing-view .room{transform:scale(1.24) translateY(-20%);opacity:.35;pointer-events:none}.wall{position:absolute;inset:0 0 27%;background:radial-gradient(ellipse at 50% 34%,#7e61453b,transparent 64%),repeating-linear-gradient(90deg,transparent 0 110px,#1d100b1b 111px 112px,transparent 113px 220px);box-shadow:inset 0 30px 150px #0d0808,inset 0 -35px 60px #140e0aa1}.floor{position:absolute;bottom:0;inset-inline:0;height:30%;background:linear-gradient(180deg,#24180e,#0b0806)}
-.shelves{position:absolute;left:50%;top:12%;transform:translateX(-50%);width:min(94vw,1160px);height:54%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));border:12px solid #22140c;background:#28190f;box-shadow:0 30px 60px #070403b9,inset 0 0 0 2px #9769466f;z-index:2}.slot{position:relative;min-width:0;min-height:0;border-right:9px solid #25170f;border-bottom:13px solid #29190e;background:radial-gradient(ellipse at center,#6a493046,#160e0b);box-shadow:inset 0 14px 26px #060303a1,inset 0 -9px 8px #c78a3b35;display:flex;align-items:center;justify-content:center;padding:3% 18% 9%}.slot:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 7px 15px #0009}.sleeve{position:relative;z-index:1;border:0;width:min(100%,200px);aspect-ratio:1;padding:10px;display:flex;flex-direction:column;justify-content:space-between;text-align:left;overflow:hidden;color:var(--arttext);background:radial-gradient(circle at 80% 20%,#f9e0b742,transparent 50%),linear-gradient(145deg,var(--art),#1c1412);box-shadow:7px 12px 13px #090504a8,0 0 0 1px #f6e8d224;transform:perspective(800px) rotateY(-6deg);transition:transform .23s,box-shadow .23s;touch-action:manipulation}.sleeve:hover,.sleeve:focus-visible{transform:perspective(800px) rotateY(-8deg) translateY(-11px) scale(1.045);box-shadow:12px 19px 23px #090403d9,0 0 0 2px #edc995}.sleeve:before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,#ffffff31,transparent 32%,transparent 78%,#0007),repeating-linear-gradient(0deg,#fff1 0px 1px,transparent 1px 6px)}.sleeve-top,.sleeve-foot{position:relative;z-index:1;font-size:clamp(6px,.69vw,9px);letter-spacing:.14em;text-transform:uppercase}.sleeve-top{display:flex;justify-content:space-between;gap:5px}.sleeve-main{position:relative;z-index:1;font-family:'Cormorant Garamond',Georgia,serif;font-size:clamp(18px,2.3vw,45px);line-height:.84;letter-spacing:-.05em;display:flex;flex-direction:column;text-align:center;align-items:center}.sleeve-main strong{font-weight:600}.sleeve-main em{font-style:italic;font-weight:400}
-.table{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);width:min(91vw,1090px);height:27%;background:linear-gradient(#5b3c27,#24170e 17%,#1a100b 95%);border:6px solid #21150e;box-shadow:inset 0 5px #b38b5c8c,0 18px 35px #000a;z-index:3}.table:before{content:'';position:absolute;left:-3%;top:-7%;width:106%;height:12%;transform:perspective(600px) rotateX(30deg);background:linear-gradient(90deg,#4d3220,#8d6242,#3f291b);box-shadow:0 8px 8px #080404}.turntable-mini{position:absolute;bottom:27%;left:50%;width:min(41vw,460px);height:min(22vw,225px);transform:translateX(-50%) perspective(640px) rotateX(43deg);border:9px solid #221811;background:linear-gradient(135deg,#987858,#392b1f);box-shadow:15px 26px 21px #000a;z-index:4;border-radius:11px}.mini-platter{position:absolute;left:4%;top:1%;height:96%;aspect-ratio:1;border-radius:50%;border:8px solid #45413a;background:repeating-radial-gradient(circle,#121214 0 2px,#29292a 2px 3px,#19191b 4px 5px)}.mini-platter:after{content:'';position:absolute;inset:34%;border-radius:50%;background:#a98257}.mini-arm{position:absolute;top:8%;right:17%;width:8px;height:72%;background:#e2c9a4;transform:rotate(-23deg);transform-origin:top;box-shadow:3px 3px 3px #0008}.ambient{pointer-events:none;position:absolute;inset:0;z-index:9;background:radial-gradient(ellipse at center,transparent 20%,#0b0807aa 100%),linear-gradient(180deg,#0c09074d,transparent 20%,transparent 70%,#0c090776)}.grain{position:absolute;inset:0;z-index:10;pointer-events:none;opacity:.13;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.45'/%3E%3C/svg%3E")}
-.overlay{position:absolute;z-index:11;inset:0;pointer-events:none}.brand{position:absolute;top:4%;left:4%;font:400 clamp(28px,3.5vw,53px) 'Cormorant Garamond',serif;line-height:.95;text-shadow:0 4px 19px #000a}.brand small{display:block;font:10px 'DM Sans',sans-serif;letter-spacing:.21em;color:#ccb18a;margin-top:12px;text-transform:uppercase}.hint{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);background:#170e0bdc;padding:11px 20px;border:1px solid #b28b5755;max-width:90vw;min-width:340px;text-align:center;font-size:12px;color:#e9d3b5;letter-spacing:.07em}.rightnote{position:absolute;top:5%;right:4%;text-align:right;font-size:10px;letter-spacing:.15em;text-shadow:0 2px 10px #000;max-width:230px}
-.hand{position:fixed;z-index:40;pointer-events:none;left:50%;top:50%;width:clamp(66px,7vw,110px);transform:translate(-18%,-8%) rotate(-10deg);filter:drop-shadow(8px 10px 10px #000a);transition:transform .13s}.hand.reach{transform:translate(-20%,-9%) rotate(-17deg) scale(.87)}.hand svg{display:block;width:100%}.player-scene{position:absolute;z-index:16;inset:0;display:flex;justify-content:center;align-items:center;opacity:0;pointer-events:none;transform:translateY(30px) scale(.94);transition:opacity .8s,transform .8s}.game.playing-view .player-scene{opacity:1;pointer-events:auto;transform:translateY(0) scale(1)}.deck{width:min(90vw,1000px);height:min(66vh,610px);min-height:340px;position:relative;filter:drop-shadow(20px 36px 42px #000d)}.deckwood{position:absolute;inset:0;border:16px solid #1f1510;border-radius:16px;background:linear-gradient(145deg,#92714e,#4f3724 55%,#2b2018);box-shadow:inset 0 0 0 2px #e7bc8157;transform:perspective(1200px) rotateX(8deg)}.platter{position:absolute;left:5%;top:5%;height:88%;aspect-ratio:1;border:13px solid #403d39;background:#191718;border-radius:50%;box-shadow:7px 10px 16px #0007}.vinyl{position:absolute;inset:2%;border-radius:50%;background:repeating-radial-gradient(circle,#151415 0px 2px,#2d2b2d 2.5px 3.8px,#161516 4px 6px);box-shadow:inset 0 0 21px #000b}.vinyl.spinning{animation:spin 1.82s linear infinite}.label{position:absolute;inset:35%;background:#ba8c62;border:2px solid #1b1714;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;font:600 20px/.9 'Cormorant Garamond',serif;color:#1a120e;padding:4px}.label small{font:8px 'DM Sans',sans-serif;letter-spacing:.11em;margin-top:6px}.spindle{position:absolute;width:10px;height:10px;left:calc(50% - 5px);top:calc(50% - 5px);background:#e6d6c1;border-radius:50%}.tonearm-base{position:absolute;top:7%;right:8%;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle,#ecd7b4,#96816b 65%,#35271c)}.tonearm{position:absolute;top:calc(7% + 24px);right:calc(8% + 24px);width:11px;height:69%;border-radius:6px;transform-origin:top;transform:rotate(-33deg);transition:transform .8s;background:linear-gradient(90deg,#7d6855,#ebd9bc,#a28c6f);box-shadow:3px 4px 5px #0008}.tonearm.down{transform:rotate(-8deg)}.tonearm:after{content:'';position:absolute;bottom:0;left:-5px;height:32px;width:21px;background:#c4b49b;border-radius:3px;box-shadow:2px 4px 4px #0007}.controlpanel{position:absolute;right:3.5%;top:21%;width:27%;display:flex;flex-direction:column;align-items:stretch;gap:12px}.picked-title{font:400 clamp(24px,3vw,43px)/1 'Cormorant Garamond',serif;margin:0}.picked-by{font-size:12px;color:#e5c79e;margin:0}.disc-controls{display:flex;gap:10px;align-items:center;margin-top:8px}.metalbutton{width:51px;height:51px;border-radius:50%;background:radial-gradient(circle at 35% 24%,#f2e3cb,#aa9880 57%,#665443);border:3px solid #48382b;box-shadow:3px 6px 7px #120a09;color:#24160f;font-size:17px}.metalbutton:active{transform:translateY(3px)}.control-label{font-size:9px;text-transform:uppercase;letter-spacing:.14em;color:#e6c69d}.spotify{width:100%;height:152px;border:0;border-radius:10px;display:block;background:#171717}.spotify-note{font-size:10px;color:#dfbd99;line-height:1.4;margin:0}.back{position:absolute;z-index:3;top:4%;left:4%;background:#20140ee8;color:#eddbc4;border:1px solid #bf9764;padding:12px 16px;font-size:12px;letter-spacing:.08em}.back:hover{background:#4b3020}.fly{position:fixed;z-index:50;pointer-events:none;display:none;box-shadow:12px 20px 28px #0009;transition:top .8s cubic-bezier(.24,.8,.32,1),left .8s,width .8s,height .8s,transform .8s}.fly.flymove{transform:rotate(-15deg) scale(.78)}.fallback{position:absolute;z-index:12;right:4%;bottom:3%;font-size:10px;color:#bca181;text-shadow:0 2px 5px #000}.fallback a{text-decoration:underline;color:#f0ca95}.game.playing-view .fallback{display:none}
-@keyframes spin{to{transform:rotate(360deg)}}@media (max-width:760px){.shelves{top:17%;width:96vw;height:48%;border-width:7px}.slot{padding:4% 8% 11%;border-right-width:5px;border-bottom-width:7px}.sleeve{padding:5px}.sleeve-top,.sleeve-foot{font-size:5px;letter-spacing:.04em}.sleeve-main{font-size:clamp(14px,3.3vw,27px)}.brand{top:3%;left:3%}.rightnote{display:none}.hint{min-width:0;width:90%;font-size:10px;bottom:6%;padding:10px}.turntable-mini{bottom:26%;width:58vw;height:26vw}.table{bottom:6%;height:24%}.deck{width:97vw;height:65vh;min-height:290px}.deckwood{border-width:8px}.platter{left:2%;top:11%;height:57%;border-width:6px}.tonearm-base{width:27px;height:27px;top:15%;right:12%}.tonearm{top:calc(15% + 12px);right:calc(12% + 11px);height:45%;width:6px}.tonearm:after{width:13px;height:22px}.controlpanel{width:91%;left:4.5%;right:4.5%;top:auto;bottom:4%;display:grid;grid-template-columns:1fr 1fr;gap:7px 15px}.picked-title{font-size:25px}.spotify{grid-column:1/-1;height:100px}.spotify-note{grid-column:1/-1;font-size:9px}.disc-controls{margin:0;justify-content:end}.metalbutton{width:36px;height:36px;font-size:13px}.control-label{font-size:8px}.back{top:2%;left:3%;font-size:10px;padding:8px}.fallback{display:none}.hand{width:75px}}@media(pointer:coarse){.hand{display:none}}@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
-.local-player{width:100%;padding:12px;background:#1d1614ad;border:1px solid #b7996a69;border-radius:9px}.import-label{display:inline-block;border:1px solid #d6bb93;color:#f0dbc1;padding:10px 13px;font-size:10px;letter-spacing:.1em;cursor:pointer}.import-label:hover{background:#60432f}.seekline{display:flex;gap:9px;align-items:center;margin-top:12px;color:#dcc4a5;font-size:10px}.seekline input{flex:1;min-width:10px;accent-color:#e1b97f}.clear-audio{font-size:10px;background:none;border:0;color:#ebca99;text-decoration:underline;padding:8px 0}.spotify-mount{max-height:165px;overflow:hidden}.local-player .spotify-note{margin:9px 0 0}.controlpanel{top:10%;gap:7px}.controlpanel .spotify{height:110px}.player-scene .hand{pointer-events:none}@media(max-width:760px){.controlpanel{top:auto;bottom:2%;gap:5px}.local-player{padding:7px}.import-label{padding:7px}.spotify-mount{max-height:110px}.controlpanel .spotify{height:90px}.deck{height:78vh}.platter{top:8%;height:48%}.picked-title{font-size:22px}}
-/* Real release cover artwork, kept uncropped and unobstructed */
-.slot{padding:3% 13% 11%}
-.sleeve{padding:0;align-items:stretch;justify-content:center;overflow:hidden;background:#2b211d}
-.sleeve:before{display:none}
-.cover-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:2;display:block;background:#211913}
-.cover-fallback{display:grid;place-items:center;text-align:center;width:100%;height:100%;padding:12px;color:var(--arttext);background:radial-gradient(circle at 75% 20%,#ffffff28,transparent 55%),linear-gradient(145deg,var(--art),#17110e);font:500 clamp(14px,1.8vw,25px)/1.15 'Cormorant Garamond',serif}
-/* Keep the turntable physically below the record wall, not in front of the covers */
-.shelves{top:7.5%;height:55%}
-.table{bottom:0;height:22%}
-.turntable-mini{bottom:7%;width:min(30vw,390px);height:min(12vw,160px)}
-.ambient{pointer-events:none}
-@media(max-width:760px){
-.shelves{top:13%;height:49%;width:96vw}
-.slot{padding:4% 8% 10%}
-.turntable-mini{bottom:9%;width:45vw;height:19vw;max-height:136px}
-.table{bottom:0;height:23%}
-.cover-fallback{font-size:clamp(11px,2.6vw,21px)}
-}
-@media(max-height:650px) and (min-width:761px){
-.shelves{top:8%;height:54%}
-.turntable-mini{bottom:5%;width:min(25vw,340px);height:min(10vw,125px)}
-.table{height:22%;bottom:0}
-}
-/* Scene composition v4: reserve the top for the wordmark; avoid all album/player collisions */
-.brand{top:2.7%;left:3.4%;z-index:24;font-size:clamp(28px,3vw,48px);pointer-events:none}
-.brand small{font-size:9px;margin-top:9px}
-.rightnote{top:4%;right:3.4%;z-index:24}
-.shelves{
-  top:15.5%;height:42.5%;width:min(88vw,1080px);
-  border:12px solid #2c1c13;
-  box-shadow:0 3px 0 #986b45,0 29px 52px #070403bd,inset 0 3px 0 #a17b50a8;
-  background:linear-gradient(100deg,#26170d,#3f291a 50%,#27180e);
-}
-.slot{padding:4% 19% 9%;border-right:10px solid #28170d;border-bottom:12px solid #2a190f}
-.sleeve{max-width:178px;filter:saturate(.92) contrast(1.05);box-shadow:8px 8px 12px #0009,0 1px 0 #fff2}
-.table{bottom:0;height:22%;background:linear-gradient(180deg,#634229,#301c12 13%,#20130e 38%,#100b09 100%)}
-.table:before{height:15%;top:-10%;background:linear-gradient(95deg,#402618,#936544 24%,#65452d 60%,#382317)}
-.turntable-mini{
-  bottom:4.5%;width:min(33vw,438px);height:min(15vw,190px);
-  border:10px solid #171413;border-radius:13px;
-  background:
-    repeating-linear-gradient(0deg,transparent 0 5px,#ffffff07 6px 6.4px,transparent 7px 13px),
-    linear-gradient(132deg,#867259 0%,#5b4c3d 48%,#342c25 100%);
-  box-shadow:
-    16px 24px 17px #040303d1,
-    inset 0 0 0 2px #dbc3a560,
-    inset 0 10px 15px #fff1,
-    inset 0 -10px 20px #0006;
-}
-.mini-platter{
-  left:4%;top:0%;height:100%;
-  border:9px solid #55534e;
-  background:
-    radial-gradient(circle at 50% 50%,#c49a65 0 15%,#252321 15.3% 16%,transparent 16.5%),
-    repeating-radial-gradient(circle,#131315 0 2px,#242527 2.5px 3px,#0c0c0e 3.4px 4.7px);
-  box-shadow:0 0 0 4px #1a1a18,0 11px 14px #000b,inset 0 0 20px #ffffff13;
-}
-.mini-platter:after{
-  content:'';position:absolute;inset:38%;
-  background:radial-gradient(circle,#d9b57f 0 5%,#b18a61 5.5% 75%,#876341 76%);
-  box-shadow:inset 0 0 0 1px #28231a,inset 0 4px 10px #fff2;
-}
-.mini-arm{right:14%;top:5%;width:7px;height:78%;border-radius:5px;
- background:linear-gradient(90deg,#59524c,#f0e5d0 46%,#897969);
- transform:rotate(-26deg);
- box-shadow:3px 4px 4px #000b}
-.mini-arm:after{content:'';position:absolute;bottom:-6px;left:-4px;width:19px;height:29px;border-radius:3px;background:linear-gradient(100deg,#c3b6a2,#423c39);box-shadow:3px 4px 5px #0009}
-.turntable-mini:before{content:'';position:absolute;right:8%;top:7%;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 30% 25%,#e9dfd0,#897967 65%,#302920);box-shadow:3px 3px 5px #0008}
-.deckwood{
-  background:repeating-linear-gradient(1deg,#0000 0 6px,#2b1c1420 7px 8px,#0000 9px 17px),linear-gradient(145deg,#a08361 0%,#5b4433 46%,#302319 100%);
-  border-color:#181513;
-  box-shadow:inset 0 0 0 2px #dec19a66,inset 0 15px 35px #ffffff10,0 15px 20px #0006;
-}
-.platter{border-color:#484844;box-shadow:0 0 0 5px #171617,9px 13px 17px #000b,inset 0 0 25px #000}
-.vinyl{background:repeating-radial-gradient(circle,#111113 0 1px,#28272b 1.5px 2.4px,#171719 2.8px 4px);box-shadow:inset 0 0 38px #0009,inset 0 0 1px 1px #fff2}
-.tonearm{background:linear-gradient(90deg,#554c43,#e5dccc 35%,#bba995 72%,#65594d);box-shadow:4px 6px 6px #0009}
-.tonearm-base{box-shadow:0 0 0 5px #4c3c30,4px 6px 8px #0008}
-@media(max-width:760px){
- .brand{top:2.5%;font-size:clamp(25px,5vw,35px)}
- .brand small{font-size:7px;max-width:240px;line-height:1.3}
- .shelves{top:15%;height:43%;width:96vw;border-width:6px}
- .slot{padding:4% 7% 9%;border-right-width:5px;border-bottom-width:7px}
- .turntable-mini{bottom:8%;width:55vw;height:24vw;border-width:6px}
- .table{bottom:0;height:23%}
- .mini-platter{border-width:5px}
- .mini-arm:after{width:11px;height:17px}
-}
-@media(max-height:750px) and (min-width:761px){
- .shelves{top:17%;height:40%}
- .turntable-mini{bottom:3%;height:min(13vw,150px)}
-}
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#17100c">
+<title>After Hours — Your Quiet Listening Space</title>
+<meta name="description" content="After Hours is a quiet space to escape the noise. Pick a record, settle in, and listen at your own pace in an immersive vinyl listening room.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23110f0e'/%3E%3Ccircle cx='16' cy='16' r='5.5' fill='%23d8bd94'/%3E%3Ccircle cx='16' cy='16' r='1.2' fill='%23110f0e'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/cormorant-garamond-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/flat.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+<link rel="modulepreload" href="vendor/three.module.min.js">
+<link rel="modulepreload" href="js/scene/index.js">
+<link rel="modulepreload" href="js/scene/room.js">
+<link rel="modulepreload" href="js/scene/materials.js">
+<link rel="modulepreload" href="js/scene/turntable.js">
+<link rel="modulepreload" href="js/scene/objects.js">
+<link rel="modulepreload" href="js/scene/window.js">
+<link rel="modulepreload" href="js/scene/choreography.js">
+<link rel="modulepreload" href="vendor/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="vendor/RGBELoader.js">
+<link rel="preload" href="assets/hdri/apartment.hdr" as="fetch" crossorigin>
+<link rel="preload" href="assets/hdri/hall.hdr" as="fetch" crossorigin>
+</head>
+<body>
+<main class="game" id="game" data-view="shelves">
+  <header class="masthead">
+    <h1 class="brand">after hours.</h1>
+    <button class="quiet" id="quietSwitch" type="button" aria-pressed="false">Quiet mode</button>
+  </header>
 
-/* After Hours: tactile realism / environmental lighting */
-.game{background:radial-gradient(ellipse 80% 90% at 48% 15%,#856247 0%,#4d3426 24%,#261b14 56%,#0b0908 100%)}
-.game::before{content:"";position:absolute;left:27%;top:-20%;width:46%;height:95%;background:radial-gradient(ellipse at top,#dfa96e40,transparent 69%);mix-blend-mode:screen;pointer-events:none;z-index:8}
-.game::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:8;background:linear-gradient(90deg,#06040473,transparent 21%,transparent 78%,#07050461),radial-gradient(ellipse at center,transparent 36%,#09070660)}
-.wall{background:radial-gradient(ellipse at 46% 34%,#b1845c23,transparent 62%),repeating-linear-gradient(90deg,#25190f14 0 3px,#4c332411 3px 5px,transparent 5px 110px),linear-gradient(#553a28,#241910)}
-.shelves{border-image:none;transform:translateX(-50%) perspective(1300px) rotateX(-.5deg);box-shadow:0 3px #ad825c,0 30px 52px #000b,inset 0 0 34px #0009}
-.slot{background:radial-gradient(ellipse at 50% 40%,#89684750,#27170d 75%);box-shadow:inset 0 15px 25px #080605b0,inset 0 -12px 8px #a5713d24}
-.slot::before{content:"";position:absolute;left:5%;right:5%;bottom:3%;height:4px;background:linear-gradient(90deg,transparent,#ddac6b4a,transparent);pointer-events:none}
-.sleeve{transition:transform .24s cubic-bezier(.16,1,.3,1),filter .2s,box-shadow .24s;transform:perspective(550px) rotateY(-7deg) translateZ(0);box-shadow:6px 9px 11px #0009,2px 2px 1px #ffffff1c;filter:brightness(.9) contrast(1.02)}
-.sleeve:hover,.sleeve:focus-visible{transform:perspective(550px) rotateY(-11deg) translateY(-10px) scale(1.055);filter:brightness(1.1);box-shadow:12px 20px 24px #000c,0 0 0 1px #dec59b}
-.cover-image{object-fit:cover}
-.table:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(2deg,transparent 0 8px,#e0b3780a 9px 10px,transparent 11px 17px);pointer-events:none;box-shadow:inset 0 18px 25px #0007}
-.turntable-mini{z-index:4;filter:drop-shadow(0 9px 12px #0007);transform:translateX(-50%) perspective(680px) rotateX(41deg);transition:filter .2s,transform .2s}
-.turntable-mini:hover{filter:brightness(1.14) drop-shadow(0 14px 14px #0008);transform:translateX(-50%) perspective(680px) rotateX(38deg) translateY(-4px)}
-.mini-platter{background:repeating-radial-gradient(circle,#101112 0 1px,#25272a 1.3px 2px,#0e0f10 2.4px 3.5px);box-shadow:0 0 0 5px #1e1f20,5px 10px 12px #000d,inset 0 0 23px #ffffff10}
-.mini-platter:after{inset:37%;border-radius:50%;background:radial-gradient(circle,#d4c4ab 0 3%,#b9966a 3.5% 71%,#7a5538 73%)}
-.deck{filter:drop-shadow(16px 30px 38px #000d)}
-.deckwood{background:repeating-linear-gradient(1deg,#0000 0 5px,#39221521 6px 8px,#0000 9px 17px),linear-gradient(128deg,#b29475,#74573d 26%,#51402e 56%,#30231a);box-shadow:inset 0 2px 0 #fff5,inset 0 0 0 3px #a48b6d91,inset 0 -30px 28px #0005,14px 18px 29px #0008}
-.platter{background:radial-gradient(circle at 45% 45%,#4f4d4a,#1b1b1c 68%,#0f1011);border:11px solid #454647;box-shadow:0 0 0 5px #191919,7px 14px 16px #000c,inset 0 0 22px #000}
-.platter-specular{position:absolute;inset:-2%;border-radius:50%;pointer-events:none;z-index:2;box-shadow:inset -11px -12px 24px #0008,inset 9px 9px 21px #ffffff0c}
-.vinyl{background:repeating-radial-gradient(circle,#0b0b0d 0 1px,#27272a 1.5px 2.2px,#121214 2.7px 3.6px),conic-gradient(#fff1,transparent 28%,#fff1 49%,transparent 74%,#fff1);box-shadow:inset 0 0 36px #000d,inset 0 0 0 1px #fff2}
-.vinyl::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;background:conic-gradient(from 12deg,transparent 0%,#ffffff10 13%,transparent 23%,transparent 51%,#ffffff0e 70%,transparent 83%);mix-blend-mode:screen}
-.label{box-shadow:0 0 0 1px #0b0b0b,inset 0 6px 16px #0004}
-.tonearm-base{background:radial-gradient(circle at 38% 24%,#eee1cd,#9b8770 54%,#473c33 77%,#211c17);border:2px solid #4a3a2c;box-shadow:0 0 0 5px #60503c,4px 7px 9px #000a}
-.pivot-pin{position:absolute;inset:33%;border-radius:50%;background:radial-gradient(circle at 30% 30%,#fff3df,#928275 60%,#3c332a)}
-.tonearm{background:linear-gradient(90deg,#49443d,#c7bead 15%,#f3eada 48%,#a29480 76%,#514a41);box-shadow:4px 5px 6px #000a}
-.tonearm::after{display:none}
-.cartridge{position:absolute;bottom:-7px;left:-7px;width:25px;height:34px;border-radius:2px 2px 5px 5px;background:linear-gradient(110deg,#d4c8b5 0%,#817b70 45%,#343333 46%);box-shadow:3px 5px 6px #0008}
-.cartridge:after{content:"";position:absolute;bottom:-9px;left:11px;height:10px;width:2px;background:#b2a394;transform:rotate(16deg)}
-.controlpanel{background:linear-gradient(120deg,#241b1512,transparent);border-radius:10px}
-.metalbutton{background:radial-gradient(circle at 32% 22%,#fbefdb,#c2b19c 36%,#867764 71%,#37302a);border:3px solid #514436;box-shadow:inset 0 2px 5px #fff5,inset 0 -5px 6px #0006,3px 6px 10px #000b}
-.metalbutton:hover{filter:brightness(1.2)}
-.hand{width:clamp(65px,6.5vw,101px);transform:translate(-15%,-6%) rotate(-5deg);opacity:.92;filter:drop-shadow(7px 10px 8px #000c);transition:transform .15s ease,opacity .2s}
-.hand.reach{transform:translate(-15%,-8%) rotate(-19deg) scale(.96)}
-.game.playing-view .hand{opacity:.82}
-.ambient{background:radial-gradient(ellipse at center,transparent 28%,#0b09098a 100%),linear-gradient(180deg,#0d090740,transparent 18%,transparent 74%,#0c09077c)}
-@media(max-width:760px){.shelves{transform:translateX(-50%)}.slot{padding:3% 8% 9%}.hand{display:none}}
+  <p class="marquee" id="marquee"><span id="marqueeText">Some days, you just need a little room to yourself.</span></p>
 
-/* Real 3D mode replaces the illustrated room only after WebGL initializes successfully */
-.three-ready .room,.three-ready .ambient,.three-ready .grain,.three-ready .hand{display:none!important}
-.three-ready .game{background:#17100c}
-.three-ready .overlay{z-index:8}
-.three-ready .brand{font-size:clamp(30px,3vw,47px);top:3%;left:3%;text-shadow:0 5px 17px #000d}
-.three-ready .brand small{font-size:9px}
-.three-ready .rightnote{top:4%;right:3%}
-.three-ready .hint{z-index:22;bottom:3%;font-size:11px;pointer-events:none}
-.three-ready .player-scene{z-index:18;pointer-events:none;background:none!important}
-.three-ready .player-scene .deck{width:100%;height:100%;filter:none}
-.three-ready .player-scene .deckwood,
-.three-ready .player-scene .platter,
-.three-ready .player-scene .tonearm-base,
-.three-ready .player-scene .tonearm{display:none!important}
-.three-ready .player-scene .back{pointer-events:auto;z-index:5}
-.three-ready .player-scene .controlpanel{
-  pointer-events:auto;position:absolute;right:3%;left:auto;top:auto;bottom:7%;
-  width:clamp(270px,29vw,400px);max-height:65vh;overflow:auto;
-  padding:16px 18px 12px;
-  border:1px solid #997b5780;border-radius:12px;
-  background:linear-gradient(130deg,#241914f0,#120e0be8);
-  box-shadow:0 18px 35px #0009;backdrop-filter:blur(18px);
-  display:flex;flex-direction:column;gap:10px;
-}
-.three-ready .player-scene .picked-title{font-size:clamp(26px,2.6vw,37px)}
-.three-ready .player-scene .spotify-mount{max-height:155px}
-.three-ready .player-scene .controlpanel .metalbutton{width:39px;height:39px;font-size:14px}
-.three-ready .player-scene .spotify-note{font-size:10px}
-.three-ready .player-scene .back{top:4%;left:3%;background:#1b100ce9}
-.three-ready .game.playing-view .overlay .brand{opacity:.5}
-@media(max-width:760px){
- .three-ready .player-scene .controlpanel{bottom:7%;right:3%;left:3%;width:auto;max-height:45vh;padding:10px 12px;gap:5px}
- .three-ready .player-scene .picked-title{font-size:23px}
- .three-ready .player-scene .controlpanel .spotify{height:88px}
- .three-ready .player-scene .spotify-mount{max-height:100px}
- .three-ready .brand{font-size:31px}
-}
-.shelves{grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}.slot{padding:4% 10% 9%}.special-art{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px}.special-art strong{font:600 clamp(14px,1.9vw,29px)/1 'Cormorant Garamond',serif}.special-art em{font:italic 500 clamp(17px,2.6vw,37px)/1 'Cormorant Garamond',serif}.special-art small{font:10px 'DM Sans',sans-serif;letter-spacing:.1em}@media(max-width:760px){.slot{padding:4% 4% 9%}.special-art strong,.special-art em{font-size:clamp(11px,2.8vw,19px)}.special-art small{font-size:7px}}.radio-player{border:1px solid #ae896266;background:#1b1410eb;border-radius:9px;padding:10px;display:grid;gap:8px}.radio-top{display:flex;justify-content:space-between;gap:6px;font-size:10px;letter-spacing:.09em;color:#ead4b5}#radioState{color:#d2b37f}.radio-player select{width:100%;min-width:0;background:#2c211c;border:1px solid #9d805a;color:#f4e3c9;padding:9px;font-size:12px}.radio-player button{background:#d9b98d;border:0;color:#291a11;padding:9px;font-size:11px;font-weight:600}.radio-credit{font-size:9px;line-height:1.5;margin:0;color:#c6a987}.radio-credit a{color:#ffe1ae}.three-ready .player-scene .controlpanel{max-height:80vh;bottom:2%;gap:7px;padding:12px}@media(max-width:760px){.three-ready .player-scene .controlpanel{max-height:55vh;bottom:2%}.radio-player{padding:7px;gap:5px}.radio-credit{font-size:8px}}/* Eleven-record gallery: six top row, five bottom row */
-.shelves{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
-.slot{padding:4% 8% 9%}.special-art{max-width:100%}.special-art strong,.special-art em{overflow-wrap:anywhere;text-align:center}
-@media(max-width:760px){.shelves{grid-template-columns:repeat(6,minmax(0,1fr))}.slot{padding:3% 3% 7%}.special-art{gap:3px}.special-art strong,.special-art em{font-size:clamp(9px,2vw,15px)}.special-art small{font-size:6px}}
+  <section class="shelves" id="shelves" aria-label="The collection">
+    <ul id="records"></ul>
+  </section>
 
-/* Direct turntable volume, mouse-free exit via scene raycasts */
-.three-ready .player-scene .back,.player-scene .back{display:none!important}
-.master-volume{display:grid;gap:7px;color:#e3caa8;padding:10px 12px;border:1px solid #9b795a68;border-radius:9px;background:#18110de0}
-.volume-head{display:flex;align-items:center;justify-content:space-between;font-size:10px;letter-spacing:.12em}
-.volume-row{display:flex;align-items:center;gap:10px}
-.volume-row button{width:36px;height:32px;flex:none;border:1px solid #a48e70;background:#30241b;color:#ead2aa;border-radius:6px;cursor:pointer}
-.volume-row input{flex:1;min-width:0;accent-color:#d9b889;cursor:pointer}
-.master-volume p{font-size:9px;line-height:1.5;margin:0;color:#c5a88a}
-.three-ready .player-scene .controlpanel{max-height:85vh;overflow-y:auto;scrollbar-width:thin}
-@media(max-width:760px){.three-ready .player-scene .controlpanel{max-height:57vh}.master-volume{padding:7px;gap:5px}}
+  <div class="props" id="props"></div>
 
-/* 2026 listening-room refinement: focused player and progressive source disclosure */
-.three-ready .player-scene .controlpanel{
- right:clamp(22px,3vw,48px);bottom:clamp(30px,6vh,70px);
- width:clamp(300px,29vw,425px);max-height:min(80vh,710px);
- padding:22px 23px 18px;gap:15px;border-radius:16px;
- background:linear-gradient(145deg,#281e19f5,#160f0cf0);
- box-shadow:0 22px 70px #050302b8,0 0 0 1px #ffe2b010;
- backdrop-filter:blur(22px);
-}
-.three-ready .player-scene .picked-title{font-size:clamp(28px,2.6vw,39px);letter-spacing:-.02em;line-height:1.08}
-.three-ready .player-scene .picked-by{font-size:13px;color:#c4a889}
-.three-ready .player-scene .disc-controls{display:flex;align-items:center;gap:13px}
-.three-ready .player-scene .metalbutton{width:48px;height:48px;border-radius:50%;font-size:16px}
-.three-ready .player-scene .controlpanel>.seekline{margin:1px 0 0}
-.three-ready .player-scene .master-volume{padding:12px 14px;border-radius:10px;gap:7px;background:#211713aa}
-.source-drawer{border-top:1px solid #95745560;padding-top:14px;color:#e5cda9;min-width:0}
-.source-drawer summary{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;list-style:none;font-size:10px;letter-spacing:.13em;font-weight:700}
-.source-drawer summary::-webkit-details-marker{display:none}
-.source-drawer summary:after{content:'⌄';font-size:19px;line-height:1;transition:transform .2s}
-.source-drawer[open] summary:after{transform:rotate(180deg)}
-.source-drawer summary:focus-visible{outline:2px solid #f1d1a3;outline-offset:6px}
-.source-drawer .drawer-summary{font-size:10px;font-weight:400;letter-spacing:0;color:#bca081}
-.source-content{display:grid;gap:12px;margin-top:14px}
-.source-content .radio-player,.source-content .local-player{width:100%;min-width:0}
-.source-content iframe{max-width:100%}
-.source-disclaimer{font-size:10px;line-height:1.45;color:#c3a88c;margin:0}
-.three-ready .game.playing-view .brand{opacity:.3}
-.three-ready #hint{max-width:min(420px,45vw);font-size:10px}
-@media(max-width:900px){
- .three-ready .player-scene .controlpanel{right:15px;bottom:12px;width:min(390px,42vw);padding:15px;max-height:78vh;gap:10px}
- .source-drawer .drawer-summary{display:none}
-}
-@media(max-width:700px){
- .three-ready .player-scene .controlpanel{right:12px;left:12px;bottom:8px;width:auto;max-height:53vh;padding:12px;gap:8px}
- .three-ready .player-scene .picked-title{font-size:23px}
- .three-ready .player-scene .master-volume{padding:7px}
- .three-ready #hint{bottom:60vh}
-}
-@media(prefers-reduced-motion:reduce){
- .source-drawer summary:after{transition:none}
-}
+  <div class="flat-window" aria-hidden="true"><i></i></div>
+  <div class="flat-deck" id="flatDeck" aria-hidden="true">
+    <div class="flat-plate"></div>
+    <div class="flat-platter"><div class="flat-disc" id="vinyl"><span class="flat-label" id="label"></span></div></div>
+    <div class="flat-arm" id="tonearm"><i></i></div>
+  </div>
 
-.player-cue{font:10px/1.6 'DM Sans',sans-serif;letter-spacing:.02em;color:#bca283;border-top:1px solid #9d80603b;padding-top:9px}
-.player-cue span{font-size:14px;color:#d5b993;padding-right:5px}
-.three-ready .player-scene .controlpanel .source-drawer[open]{padding-bottom:5px}
-.three-ready .player-scene .controlpanel .seekline input{accent-color:#d2b185}
-.three-ready .player-scene .controlpanel .seekline:has(input:disabled){opacity:.62}
-@media(max-width:700px){.player-cue{font-size:9px}}
+  <section class="room" id="roomPanel" aria-label="Atmosphere" hidden>
+    <fieldset>
+      <legend>Atmosphere</legend>
+      <label class="mood"><input type="radio" name="atmosphere" value="golden-hour"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 15.5h15M5.5 15.5a4.5 4.5 0 019 0M10 4.5v3M3.6 8.3l1.9 1.6M16.4 8.3l-1.9 1.6"/></svg><span>Golden Hour</span></label>
+      <label class="mood"><input type="radio" name="atmosphere" value="rainy-night"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 11.5a3.3 3.3 0 01-.2-6.6 4.4 4.4 0 018.3 1 2.8 2.8 0 01-.3 5.6zM7 14.5l-.8 2.2M10.6 14.5l-.8 2.2M14.2 14.5l-.8 2.2"/></svg><span>Rainy Night</span></label>
+      <label class="mood"><input type="radio" name="atmosphere" value="midnight-sessions"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.2 12.2A6.8 6.8 0 018 3.7a6.8 6.8 0 108.2 8.5z"/></svg><span>Midnight Sessions</span></label>
+      <label class="mood"><input type="radio" name="atmosphere" value="slow-mornings"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.6v1.7M10 15.7v1.7M2.6 10h1.7M15.7 10h1.7M4.8 4.8L6 6M14 14l1.2 1.2M4.8 15.2L6 14M14 6l1.2-1.2"/></svg><span>Slow Mornings</span></label>
+    </fieldset>
+    <label class="switch"><span>Lamp</span><input id="lampSwitch" type="checkbox" role="switch"></label>
+  </section>
 
-/* Touch-first mobile gallery keeps all 12 records discoverable */
-.mobile-collection{display:none}
-@media(max-width:700px){
- .three-ready .mobile-collection{
-  position:absolute;z-index:26;left:12px;right:12px;top:100px;bottom:26px;
-  display:flex;flex-direction:column;gap:9px;
-  pointer-events:auto;min-height:0
- }
- .three-ready .game.playing-view .mobile-collection{display:none}
- .mobile-intro{padding:9px 8px 7px;color:#e3ceb2;background:#21150dd9;border-radius:7px;flex:none}
- .mobile-intro>span{font:600 11px Arial,sans-serif;letter-spacing:.15em}
- .mobile-intro p{margin:5px 0 0;font:12px Georgia,serif;color:#cbb292}
- .mobile-record-grid{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
-  grid-auto-rows:max-content;gap:9px;padding:2px 2px 24px;
-  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin
- }
- .mobile-record{
-  min-width:0;min-height:44px;border:1px solid #b29a7645;
-  background:#241910e8;color:#efe0c9;padding:5px;
-  display:flex;align-items:stretch;flex-direction:column;gap:4px;
-  border-radius:6px;text-align:left;cursor:pointer
- }
- .mobile-record:focus-visible{outline:2px solid #f6d8a1;outline-offset:2px}
- .mobile-cover{width:100%;aspect-ratio:1;position:relative;display:block;background:#59402f;overflow:hidden;border-radius:3px}
- .mobile-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
- .mobile-cover-fallback{position:absolute;inset:0;display:grid;place-items:center;padding:8px;font:13px Georgia,serif;text-align:center}
- .mobile-record-title{font:600 11px/1.22 Arial,sans-serif;letter-spacing:.01em;min-height:28px}
- .mobile-record-artist{font:10px/1.2 Arial,sans-serif;color:#c2a27d}
- .three-ready .game.playing-view .player-scene .controlpanel{max-height:52dvh}
-}
-@media(max-width:360px){
- .mobile-record-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
+  <section class="player" id="player" aria-label="Turntable" hidden>
+    <div class="player-head">
+      <div>
+        <p class="kind" id="kind"></p>
+        <h2 id="song" tabindex="-1"></h2>
+        <p id="artist"></p>
+      </div>
+      <button class="icon" id="minimise" type="button" aria-label="Minimise the player"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg></button>
+    </div>
+    <p class="player-status" id="playerStatus"></p>
+    <div class="transport" id="transport">
+      <button class="key" id="start" type="button" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M6 4h3v12H6zM11 4h3v12h-3z"/></svg></button>
+      <button class="key" id="stop" type="button" aria-label="Stop"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5h10v10H5z"/></svg></button>
+      <div class="seek">
+        <input id="localSeek" type="range" min="0" max="1000" value="0" aria-label="Position in the song">
+        <span id="elapsed">0:00</span><span id="duration">0:00</span>
+      </div>
+    </div>
+    <div class="level" id="recordLevel">
+      <button class="icon" id="muteVolume" type="button" aria-pressed="false" aria-label="Mute the record"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8v4h3l4 3V5L6 8z"/><path class="i-wave" d="M13 7.5a4 4 0 010 5M15 5.5a7 7 0 010 9"/><path class="i-mute" d="M13 8l4 4M17 8l-4 4"/></svg></button>
+      <input id="masterVolume" type="range" min="0" max="100" aria-label="Record volume">
+      <output id="volumeValue" for="masterVolume"></output>
+    </div>
+    <div class="sleeve-note">
+      <p id="sleeveText"></p>
+      <div class="sleeve-actions">
+        <button class="link" id="addCopy" type="button"></button>
+        <button class="link" id="removeCopy" type="button">Remove</button>
+      </div>
+      <p class="note" id="copyNote" role="status"></p>
+      <input id="copyFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" aria-label="Songs for the turntable" tabindex="-1" hidden>
+    </div>
+    <div class="player-foot">
+      <button class="link" id="back" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"/></svg>Back to the shelves</button>
+    </div>
+  </section>
 
-/* Final mobile art direction: separate the interactive collection from the 3D scenery */
-@media(max-width:700px){
- .three-ready .mobile-collection{
-  top:99px;bottom:12px;left:10px;right:10px;
-  border:1px solid #9b76503d;border-radius:12px;
-  padding:10px;
-  background:linear-gradient(160deg,#22150ff5 0%,#160f0ced 100%);
-  box-shadow:0 12px 44px #0009;
-  -webkit-backdrop-filter:blur(19px);
-  backdrop-filter:blur(19px);
-  gap:8px;
- }
- .mobile-intro{padding:5px 4px 10px;background:transparent;border-bottom:1px solid #ad8a5c45;border-radius:0}
- .mobile-record-grid{flex:1;min-height:0;padding:2px 2px 18px;gap:8px}
- .mobile-record{background:#302016;border-color:#a988604c;padding:5px;gap:5px}
- .mobile-record-title{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:27px}
- .mobile-record-artist{line-height:1.25;min-height:13px}
- .mobile-record:hover,.mobile-record:focus-visible{border-color:#d5b27f}
-}
+  <div class="dock">
+    <button class="dock-button" id="soundToggle" type="button" aria-expanded="false" aria-controls="soundPanel"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 6h12M4 14h12"/><circle cx="8" cy="6" r="2"/><circle cx="13" cy="14" r="2"/></svg><span>Sound</span></button>
+    <button class="dock-button" id="roomToggle" type="button" aria-expanded="false" aria-controls="roomPanel"><i id="roomIcon"></i><span class="label"><span class="sr-only">Atmosphere: </span><b id="roomName"></b></span></button>
+    <div class="now" id="now" hidden>
+      <button class="now-title" id="nowOpen" type="button"><strong id="nowSong"></strong><span id="nowState"></span></button>
+      <button class="icon" id="nowStart" type="button" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M6 4h3v12H6zM11 4h3v12h-3z"/></svg></button>
+      <button class="icon" id="nowStop" type="button" aria-label="Stop"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5h10v10H5z"/></svg></button>
+    </div>
+    <button class="dock-button add-music" id="addMusic" type="button" aria-expanded="false" aria-controls="setupPanel" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><b>Add your songs</b></button>
+    <p class="hint" id="hint">Pick a record to take it from the shelf</p>
+  </div>
 
-/* Sanctuary identity: warm optional copy, no compulsory gate or modal. */
-.sanctuary-note{position:absolute;z-index:29;top:18%;left:3%;width:min(305px,26vw);padding:17px 19px 15px;
- background:linear-gradient(145deg,#251710ed,#130d09dc);border:1px solid #b4936c68;border-radius:9px;
- box-shadow:0 14px 45px #0006;backdrop-filter:blur(12px);color:#ead6ba;transition:opacity .26s,transform .26s}
-.sanctuary-eyebrow{font:600 10px 'DM Sans',sans-serif;letter-spacing:.16em;color:#d2af83}
-.sanctuary-note p{font:400 clamp(21px,2vw,28px)/1.08 'Cormorant Garamond',Georgia,serif;margin:11px 0}
-.sanctuary-note>span{display:block;font:11px/1.6 'DM Sans',sans-serif;color:#bda88e}
-.sanctuary-note button{margin-top:15px;background:transparent;border:0;border-bottom:1px solid #b99168;color:#e3c9a2;padding:6px 0;font:600 10px 'DM Sans',sans-serif;letter-spacing:.06em}
-.sanctuary-note button span{margin-left:7px}
-.sanctuary-note.dismissed{opacity:0;transform:translateY(-7px);pointer-events:none}
-.sanctuary-note[hidden]{display:none!important}
-.quiet-switch{position:absolute;z-index:38;top:16px;right:20px;border:1px solid #bd9b7370;border-radius:99px;
- background:#211711dc;color:#e7cda6;padding:9px 14px;font:600 11px 'DM Sans',sans-serif;letter-spacing:.04em;backdrop-filter:blur(10px)}
-.quiet-switch[aria-pressed=true]{background:#ddc59e;color:#292017;border-color:#ddc59e}
-.quiet-switch:focus-visible,.sanctuary-note button:focus-visible{outline:2px solid #f0d4aa;outline-offset:4px}
-.game.playing-view .sanctuary-note{opacity:0;pointer-events:none}
-.quiet-active .sanctuary-note,.quiet-active .rightnote,.quiet-active .hint,
-.quiet-active #albumHover,.quiet-active #pickupStatus{opacity:0!important;pointer-events:none!important}
-.quiet-active .brand small{opacity:.24}
-@media(min-width:701px) and (max-width:1100px){.sanctuary-note{top:16%;width:240px;padding:13px}}
-@media(max-width:700px){
- .sanctuary-note{display:none}
- .quiet-switch{top:55px;right:12px;padding:7px 11px;font-size:10px}
- .three-ready .mobile-collection{top:105px}
-}
-@media(prefers-reduced-motion:reduce){.sanctuary-note{transition:none}}
+  <section class="sound" id="soundPanel" aria-label="Sound" hidden>
+    <div class="sound-row">
+      <h2 id="soundTitle" tabindex="-1">Speakers</h2>
+      <button class="text-button" id="muteAll" type="button" aria-pressed="false">Mute all</button>
+    </div>
+    <div class="channel" id="recordChannel">
+      <h3>Record</h3>
+      <label class="field" id="mixRecordLevel"><span class="sr-only">Record </span>Volume <input id="mixRecord" type="range" min="0" max="100"></label>
+      <p class="note" id="recordState"></p>
+    </div>
+    <div class="channel">
+      <div class="sound-row">
+        <h3>Background jazz</h3>
+        <button class="text-button" id="jazzToggle" type="button" aria-pressed="false" aria-label="Play background jazz">Play</button>
+      </div>
+      <label class="field" id="jazzLevel"><span class="sr-only">Jazz </span>Volume <input id="jazzVolume" type="range" min="0" max="100"></label>
+      <label class="field">Track <select id="jazzTrack"></select></label>
+      <label class="field">When a record plays
+        <select id="jazzWhen">
+          <option value="fade">Fade it out, then back in</option>
+          <option value="stop">Fade it out and leave it off</option>
+          <option value="keep">Keep it going</option>
+        </select>
+      </label>
+      <p class="note" id="jazzState" role="status"></p>
+    </div>
+    <div class="channel">
+      <div class="sound-row">
+        <h3>Room sound</h3>
+        <button class="text-button" id="ambienceToggle" type="button" aria-pressed="false" aria-label="Play room sound">Play</button>
+      </div>
+      <p class="note" id="ambienceName"></p>
+      <label class="field"><span class="sr-only">Room sound </span>Volume <input id="ambienceVolume" type="range" min="0" max="100"></label>
+    </div>
+    <details class="channel music" id="myMusic">
+      <summary><h3>My music</h3><span class="note" id="musicCount"></span></summary>
+      <p class="note">Your files are matched to records by name. They stay in this browser and are never uploaded.</p>
+      <button class="text-button" id="importMusic" type="button">Import files</button>
+      <input id="musicFiles" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" aria-label="Your music files" tabindex="-1" multiple hidden>
+      <p class="note" id="musicNote" role="status"></p>
+      <ul class="music-list" id="musicList"></ul>
+    </details>
+    <p class="note" id="volumeNote" hidden>This device sets the record volume with its own buttons.</p>
+    <p class="note">Background jazz: <a href="https://freemusicarchive.org/music/US_Army_Blues/Live_At_Blues_Alley" target="_blank" rel="noopener">U.S. Army Blues</a> and the U.S. Air Force's <a href="https://commons.wikimedia.org/wiki/Category:The_Airmen_of_Note" target="_blank" rel="noopener">Airmen of Note</a>. Public domain recordings, used without their endorsement.</p>
+  </section>
 
-.playback-explainer{margin:0;color:#dfc7a5;font:12px/1.55 'DM Sans',sans-serif}
-.playback-choices{display:flex;flex-direction:column;gap:7px}
-.listen-action{width:100%;border-radius:8px;border:1px solid #d2b082;background:#d8bd94;color:#201711;text-align:center;padding:10px 12px;min-height:43px;font:600 12px 'DM Sans',sans-serif}
-.listen-action.secondary{border-color:#b2916b;background:#2d211b;color:#f0d9b7}
-.listen-action:hover{filter:brightness(1.09)}
-.listen-action:focus-visible{outline:2px solid #fff0cf;outline-offset:2px}
-.spotify-mount:empty{display:none}
-.three-ready .player-scene .controlpanel{max-height:min(86vh,770px)}
-@media(max-width:700px){.playback-choices{flex-direction:row}.listen-action{flex:1;font-size:11px;padding:9px 6px}.three-ready .player-scene .controlpanel{max-height:59dvh}}
+  <section class="sound setup" id="setupPanel" aria-label="Add your songs" hidden>
+    <h2 id="setupTitle" tabindex="-1">Add your twelve songs</h2>
+    <p>Choose all twelve files together, or drop their folder anywhere on this page. Each song finds its own record.</p>
+    <p class="note">You only do this once in this browser. The files stay on this device and are never uploaded.</p>
+    <p class="setup-note" id="setupNote" role="status"></p>
+    <div class="setup-actions">
+      <button class="text-button" id="setupChoose" type="button">Choose songs</button>
+      <button class="link" id="setupDone" type="button">Close</button>
+    </div>
+    <input id="setupFiles" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" aria-label="Your twelve songs" tabindex="-1" multiple hidden>
+  </section>
+  <p class="drop-here" aria-hidden="true">Drop your songs anywhere</p>
 
-/* Cover the HTML-to-WebGL handoff until the first stable rendered frames. */
-.startup-veil{position:absolute;inset:0;z-index:90;display:flex;flex-direction:column;
- align-items:center;justify-content:center;gap:17px;background:#17100c;
- color:#ead7bd;opacity:1;visibility:visible;pointer-events:auto;
- transition:opacity .5s ease,visibility 0s linear .5s}
-.startup-wordmark{font:400 clamp(43px,6vw,76px)/1 'Cormorant Garamond',Georgia,serif}
-.startup-caption{font:11px/1.5 'DM Sans',sans-serif;letter-spacing:.12em;color:#b99d7f}
-.startup-indicator{width:47px;height:1px;background:#b79a78;transform-origin:left center;animation:startup-breathe 1.5s ease-in-out infinite alternate}
-@keyframes startup-breathe{from{opacity:.4;transform:scaleX(.4)}to{opacity:.95;transform:scaleX(1)}}
-.game.scene-settled .startup-veil{opacity:0;visibility:hidden;pointer-events:none}
-@media(prefers-reduced-motion:reduce){.startup-veil{transition:none}.startup-indicator{animation:none}}
-
-/* Mobile header: reserve independent positions for the brand and Quiet Mode.
-   The decorative helper text is hidden on compact screens to prevent overlap. */
-@media(max-width:700px){
- .game .rightnote,.three-ready .game .rightnote{display:none!important}
- .game .quiet-switch{top:14px;right:12px;left:auto;z-index:38;max-width:calc(100vw - 150px);white-space:nowrap}
- .game .brand{left:12px;top:16px;max-width:calc(100% - 158px);font-size:clamp(26px,7vw,33px)}
- .game .brand small{font-size:8px;line-height:1.4;letter-spacing:.06em;max-width:180px}
- .three-ready .mobile-collection{top:96px}
-}
-
-.playback-choices{display:flex;flex-direction:column;gap:8px}
-.listen-action{min-height:44px}
-
-/* Persistent jazz player: present even while browsing the record wall. */
-.ambient-jazz{position:absolute;bottom:18px;left:20px;z-index:44;display:flex;align-items:center;gap:10px;max-width:min(365px,calc(100% - 40px));padding:9px 11px;border:1px solid #b69a7666;border-radius:11px;background:#20150eea;backdrop-filter:blur(12px);box-shadow:0 8px 26px #0007;color:#ead7ba;font:11px 'DM Sans',sans-serif}
-.ambient-note{font-size:20px;color:#deb986}
-.ambient-description{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-.ambient-description strong{font-size:10px;font-weight:700;letter-spacing:.08em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.ambient-description small{font-size:10px;color:#c9b69e}
-#ambientToggle{min-height:34px;white-space:nowrap;background:#d7b98e;color:#24190f;border:0;border-radius:7px;padding:7px 11px;font:700 11px 'DM Sans',sans-serif}
-#ambientToggle:focus-visible{outline:2px solid #fff0cf;outline-offset:3px}
-@media(max-width:700px){.ambient-jazz{bottom:10px;left:10px;right:10px;max-width:none;padding:7px 9px;gap:7px;z-index:42}.ambient-description strong{font-size:9px}.ambient-description small{font-size:9px}#ambientToggle{padding:7px 9px}}
-.has-local-audio #spotifyOpen{display:none!important}
-.has-local-audio #spotifyMount{display:none!important}
-
-/* Single-scene rule: the legacy HTML wall is fallback-only. Never layer it over WebGL. */
-html:has(#world3d) #room, html:has(#world3d) .room,
-html.three-ready #room, html.three-ready .room { display:none!important; }
-/* The cursor hand is obsolete; use the native pointer with 3D hover feedback. */
-#hand, #firstPersonHand, .hand { display:none!important; }
-
-/* Keep background-jazz toggle at the foot of the record controls. */
-.jazz-bottom-control{width:100%;margin-top:auto;padding-top:12px;display:flex}
-.jazz-bottom-control #jazzQuickPlay{width:100%;min-height:39px;text-align:center}
-.playback-choices:empty{display:none}
-</style></head><body>
-<main class="game" id="game"><div class="ambient-jazz" id="ambientJazz" aria-live="polite"><span class="ambient-note" aria-hidden="true">♫</span><span class="ambient-description"><strong id="ambientTitle">AFTER HOURS JAZZ</strong><small id="ambientState">Preparing the room…</small></span><button type="button" id="ambientToggle" aria-label="Play jazz">▶ Play jazz</button></div><div class="startup-veil" id="startupVeil" aria-live="polite" aria-label="Preparing the listening room"><span class="startup-wordmark">after hours.</span><span class="startup-caption" id="startupCaption">Preparing your quiet space…</span><span class="startup-indicator" aria-hidden="true"></span></div><section class="mobile-collection" id="mobileCollection" aria-label="Choose a record"><div class="mobile-intro"><span>THE COLLECTION</span><p>A little space to escape the noise. Pick a record and stay a while.</p></div><div class="mobile-record-grid" id="mobileRecordGrid"></div></section><div class="room" id="room"><div class="wall"></div><div class="floor"></div><div class="shelves" id="shelves"><div class="slot"><button class="sleeve" type="button" data-record="0" data-track="0nJW01T7XtvILxQgC5J7Wh" aria-label="Pick up When I Was Your Man by Bruno Mars" style="--art:#694535;--arttext:#e7c8a3"><img class="cover-image" src="https://iscale.iheart.com/catalog/album/20634084" alt="Unorthodox Jukebox — Bruno Mars original album artwork" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="cover-fallback" aria-hidden="true">Unorthodox Jukebox — Bruno Mars</span></button></div>
-<div class="slot"><button class="sleeve" type="button" data-record="1" data-track="2bdVgAQgosGUJoViVDNeOV" aria-label="Pick up LIMBO by keshi" style="--art:#303d49;--arttext:#c9d7d4"><img class="cover-image" src="https://coverartarchive.org/release/43665699-1d57-4963-82dd-27189b4509d7/front-500" alt="GABRIEL — keshi original album artwork" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="cover-fallback" aria-hidden="true">GABRIEL — keshi</span></button></div>
-<div class="slot"><button class="sleeve" type="button" data-record="2" data-track="6dOtVTDdiauQNBQEDOtlAB" aria-label="Pick up BIRDS OF A FEATHER by Billie Eilish" style="--art:#3c4561;--arttext:#e4d3bd"><img class="cover-image" src="https://i5.walmartimages.com/asr/b2784256-d043-42c5-9db2-817b7b51c464.bb82c3e714c6c4d7ce4ff0dfa1b106af.jpeg" alt="HIT ME HARD AND SOFT — Billie Eilish original album artwork" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="cover-fallback" aria-hidden="true">HIT ME HARD AND SOFT — Billie Eilish</span></button></div>
-<div class="slot"><button class="sleeve" type="button" data-record="3" data-track="0gplL1WMoJ6iYaPgMCL0gX" aria-label="Pick up Easy On Me by Adele" style="--art:#705047;--arttext:#e8cdbb"><img class="cover-image" src="https://experiencevinyl.com/cdn/shop/products/adele_30-128200.jpg?v=1634307300" alt="30 — Adele original album artwork" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="cover-fallback" aria-hidden="true">30 — Adele</span></button></div>
-<div class="slot"><button class="sleeve" type="button" data-record="4" data-track="2plbrEY59IikOBgBGLjaoe" aria-label="Pick up Die With A Smile by Lady Gaga and Bruno Mars" style="--art:#644b3e;--arttext:#eadabf"><img class="cover-image" src="https://s-cache.s3.cloudworks.ro/kissfm/cache/1280/0/0/articole/2024/08/16/unnamed-2024-08-16t151428866_7a6e1f7bbb886e6833a5bf971fcbb644.jpg" alt="Die With A Smile — Lady Gaga and Bruno Mars original album artwork" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="cover-fallback" aria-hidden="true">Die With A Smile — Lady Gaga and Bruno Mars</span></button></div>
-<div class="slot"><button class="sleeve" type="button" data-record="5" data-track="2aL4lMGhWdPpyPL6COPou7" aria-label="Pick up Soft Spot by keshi" style="--art:#5e534b;--arttext:#efdfd3"><img class="cover-image" src="https://coverartarchive.org/release/06e6a302-7f89-4a0b-91e1-6face66a9c75/front-500" alt="Requiem — keshi original album artwork" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="cover-fallback" aria-hidden="true">Requiem — keshi</span></button></div>
-<div class="slot"><button class="sleeve" type="button" data-record="6" data-track="2uIX8YMNjGMD7441kqyyNU" aria-label="Pick up ocean eyes by Billie Eilish" style="--art:#49544c;--arttext:#dcd9bb"><img class="cover-image" src="https://cdn.coveratlas.com/image/thumb/Music115/v4/02/1d/30/021d3036-5503-3ed3-df00-882f2833a6ae/17UM1IM17026.rgb.jpg/5400x5400bb.jpg" alt="dont smile at me — Billie Eilish original album artwork" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="cover-fallback" aria-hidden="true">dont smile at me — Billie Eilish</span></button></div>
-<div class="slot"><button class="sleeve" type="button" data-record="7" data-track="3bNv3VuUOKgrf5hu3YcuRo" aria-label="Pick up Someone Like You by Adele" style="--art:#574d45;--arttext:#e9d6c2"><img class="cover-image" src="https://media.snl.no/media/27547/standard_484_ADELE.jpg" alt="21 — Adele original album artwork" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"><span class="cover-fallback" aria-hidden="true">21 — Adele</span></button></div><div class="slot"><button class="sleeve" type="button" data-record="8" aria-label="Pick up Is It A Crime? by No Guidnce" style="--art:#593a31;--arttext:#f3dec4"><img class="cover-image" alt="No Guidnce — Is It A Crime? EP official cover art" loading="eager" decoding="async" style="display:none"><span class="cover-fallback"><span class="special-art"><strong>IS IT A</strong><em>CRIME?</em><small>NO GUIDNCE</small></span></span></button></div><div class="slot"><button class="sleeve" type="button" data-record="9" aria-label="Pick up Test Of Time by OSA" style="--art:#4f584e;--arttext:#f3ddbd"><img class="cover-image" alt="OSA — Quarter Life Crisis official cover art" loading="eager" decoding="async" style="display:none"><span class="cover-fallback"><span class="special-art"><strong>TEST OF</strong><em>TIME</em><small>OSA</small></span></span></button></div><div class="slot"><button class="sleeve" type="button" data-record="10" data-track="2QfznFotJNZmnIEYFdzE5T" aria-label="Pick up Heartbreak Anniversary by GIVĒON" style="--art:#555049;--arttext:#efe0c7"><img class="cover-image" src="https://coverartarchive.org/release/2dfb4587-2156-4734-97d2-3c3cb7f67a13/front-500" alt="GIVĒON Heartbreak Anniversary official single artwork" loading="eager" decoding="async" onerror="this.remove()"><span class="cover-fallback" aria-hidden="true"><span class="special-art"><strong>HEARTBREAK</strong><em>ANNIVERSARY</em><small>GIVĒON · TAKE TIME</small></span></span></button></div><div class="slot"><button class="sleeve" type="button" data-record="11" data-track="0rKtyWc8bvkriBthvHKY8d" aria-label="Pick up SLOW DANCING IN THE DARK by Joji" style="--art:#493a38;--arttext:#f1e2d5"><img class="cover-image" src="https://coverartarchive.org/release/c85fd146-7b3d-447b-9bdb-37c2a74c0513/front-500" alt="Joji SLOW DANCING IN THE DARK original single artwork" loading="eager" decoding="async" onerror="this.remove()"><span class="cover-fallback" aria-hidden="true"><span class="special-art"><strong>SLOW DANCING</strong><em>IN THE DARK</em><small>JOJI</small></span></span></button></div></div><div class="table"></div><button class="turntable-mini" id="turntableMini" aria-label="Inspect turntable"><span class="mini-platter"></span><span class="mini-arm"></span></button></div><div class="ambient"></div><div class="grain"></div><div class="overlay"><div class="brand">after hours.<small>a little space to escape the noise</small></div><div class="hint" id="hint">Move your hand to a record · Click to pick it up</div></div><aside class="sanctuary-note" id="sanctuaryNote" aria-label="Welcome to After Hours"><div class="sanctuary-eyebrow">WELCOME TO AFTER HOURS</div><p>Some days, you just need a little room to yourself.</p><span>Pick a record. Stay a while. The world can wait.</span><button type="button" id="dismissWelcome" aria-label="Dismiss welcome message">Got it <span aria-hidden="true">↗</span></button></aside><button class="quiet-switch" type="button" id="quietSwitch" aria-pressed="false" title="Hide extra on-screen prompts"><span aria-hidden="true">☾</span> Quiet Mode</button><div class="fallback">Music plays through <a target="_blank" rel="noopener" href="https://open.spotify.com">Spotify</a></div>
-<div class="player-scene" id="playerScene"><div class="deck"><div class="deckwood"></div><div class="platter"><div class="platter-specular"></div><div class="vinyl" id="vinyl"><div class="label" id="label">AFTER<br>HOURS<small>33⅓ RPM</small></div><div class="spindle"></div></div></div><div class="tonearm-base"><div class="pivot-pin"></div></div><div class="tonearm" id="tonearm"><div class="cartridge"></div></div><div class="controlpanel"><h2 class="picked-title" id="song">Choose a record</h2><p class="picked-by" id="artist">at the record wall</p><p class="playback-explainer" id="playbackExplainer" role="status" aria-live="polite">Select a record to listen. Songs without available audio use Spotify.</p><div class="playback-choices"><button type="button" class="listen-action" id="spotifyOpen">♫ Listen on Spotify <span aria-hidden="true">↗</span></button></div><div class="disc-controls"><button class="metalbutton" id="start" type="button" aria-label="Lower needle and show music player" title="Lower the needle">▶</button><button class="metalbutton" id="stop" type="button" aria-label="Stop and lift needle" title="Stop">■</button><span class="control-label" id="needleStatus" role="status" aria-live="polite">NEEDLE UP</span></div><div class="seekline"><span id="elapsed">0:00</span><input type="range" id="localSeek" value="0" min="0" max="1000" step="1" aria-label="Song position" disabled><span id="duration">0:00</span></div><div class="master-volume" style="grid-column:1/-1"><div class="volume-head"><span>VOLUME</span><output id="volumeValue" for="masterVolume">65%</output></div><div class="volume-row"><button type="button" id="muteVolume" aria-label="Mute audio" title="Mute audio">◖))</button><input id="masterVolume" type="range" min="0" max="100" value="65" step="1" aria-label="Turntable audio volume"></div><p>Volume controls the ambient jazz and your audio. Spotify has separate controls.</p></div><details class="source-drawer" id="sourceDrawer"><summary><span>LISTENING OPTIONS</span><span class="drawer-summary">Spotify · Jazz · Your files</span></summary><div class="source-content"><div class="radio-player" id="radioPlayer" style="grid-column:1/-1"><div class="radio-top"><span>JAZZ RADIO · DIRECT PLAY</span><span id="radioState">READY</span></div><select id="radioTrack" aria-label="Select Creative Commons jazz"><option value="0">Long Stroll — brushed drums & trumpet</option><option value="1">Night on the Docks — trumpet</option><option value="2">On the Cool Side — sax & trumpet</option><option value="3">Spy Glass — jazz ensemble</option></select><button id="radioPlay" type="button">▶ PLAY JAZZ</button><p class="radio-credit">“Long Stroll”, “Night on the Docks - Trumpet”, “On the Cool Side” and “Spy Glass” by Kevin MacLeod (incompetech.com), licensed under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Jazz plays throughout the room, independent of album selection.</p></div><div class="spotify-mount" id="spotifyMount" style="grid-column:1/-1"><p class="spotify-note">Or listen using Spotify’s official embedded player (preview/account restrictions apply).</p></div></div></details><div class="jazz-bottom-control"><button type="button" class="listen-action secondary" id="jazzQuickPlay">▶ Play background jazz</button></div><div class="player-cue"><span aria-hidden="true">↖</span> Click outside the turntable to return to the record wall · Esc to exit</div></div></div></div><div class="hand" id="hand" aria-hidden="true"><svg viewBox="0 0 126 190" xmlns="http://www.w3.org/2000/svg">
-<defs>
- <linearGradient id="skin" x1="0" x2="1" y1=".2" y2="1"><stop stop-color="#d6ae8c"/><stop offset=".3" stop-color="#ad8065"/><stop offset=".75" stop-color="#976b52"/><stop offset="1" stop-color="#624635"/></linearGradient>
- <linearGradient id="finger" x1="0" x2="1"><stop stop-color="#614637"/><stop offset=".25" stop-color="#c89f7c"/><stop offset=".65" stop-color="#b68b6d"/><stop offset="1" stop-color="#684a3c"/></linearGradient>
- <linearGradient id="jacket" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#454642"/><stop offset=".5" stop-color="#26292a"/><stop offset="1" stop-color="#171b1b"/></linearGradient>
- <linearGradient id="cuff" x1="0" x2="1"><stop stop-color="#f4e9d8"/><stop offset=".6" stop-color="#d8c9b6"/><stop offset="1" stop-color="#9a9285"/></linearGradient>
- <filter id="softHandShadow"><feGaussianBlur stdDeviation="2"/></filter>
-</defs>
-<path d="M29 190 17 152 12 121 Q6 108 12 95 L24 77 Q30 66 37 73 L34 34 Q33 23 43 21 Q54 19 56 32 L59 72 67 48 Q74 32 85 36 Q96 41 88 59 L81 93 Q98 79 107 88 Q114 96 103 111 L91 143 93 190Z" fill="#000" opacity=".33" transform="translate(5 6)" filter="url(#softHandShadow)"/>
-<path d="M29 176 15 142 10 114 Q7 102 15 91 L25 74 Q32 65 40 74 L37 33 Q36 20 45 19 Q56 20 57 35 L60 79 66 48 Q70 34 81 35 Q95 37 88 57 L81 94 94 79 Q105 71 111 82 Q115 90 105 105 L94 137 98 177Z" fill="url(#skin)" stroke="#60483a" stroke-width="1.7"/>
-<path d="M40 73 42 105 Q42 116 34 126 M61 79 63 112 M81 94 76 119" fill="none" stroke="#6c4c3c" opacity=".4" stroke-width="2" stroke-linecap="round"/>
-<path d="M39 31 Q39 21 47 23 Q52 25 52 31" fill="none" stroke="#ead0b3" opacity=".7" stroke-width="2"/>
-<path d="M68 47 Q72 37 81 40" stroke="#f5d7b1" fill="none" stroke-width="2" opacity=".6"/>
-<path d="M19 139 Q49 153 83 141" fill="none" stroke="#594033" opacity=".36" stroke-width="2.5"/>
-<path d="M24 145 91 141 100 169 32 177Z" fill="url(#cuff)" stroke="#61554b" stroke-width="1.2"/>
-<path d="M28 165 100 160 110 191 36 191Z" fill="url(#jacket)" stroke="#16191a" stroke-width="1.8"/>
-<path d="M35 171 104 169" stroke="#a1a19a" opacity=".28"/>
-</svg></div><div class="fly" id="fly"></div></main>
-<script>
-'use strict';
-const tracks=[{"artist":"Bruno Mars","song":"When I Was Your Man","id":"0nJW01T7XtvILxQgC5J7Wh","color":"#694535","ink":"#e7c8a3"},{"artist":"keshi","song":"LIMBO","id":"2bdVgAQgosGUJoViVDNeOV","color":"#303d49","ink":"#c9d7d4"},{"artist":"Billie Eilish","song":"BIRDS OF A FEATHER","id":"6dOtVTDdiauQNBQEDOtlAB","color":"#3c4561","ink":"#e4d3bd"},{"artist":"Adele","song":"Easy On Me","id":"0gplL1WMoJ6iYaPgMCL0gX","color":"#705047","ink":"#e8cdbb"},{"artist":"Lady Gaga, Bruno Mars","song":"Die With A Smile","id":"2plbrEY59IikOBgBGLjaoe","color":"#644b3e","ink":"#eadabf"},{"artist":"keshi","song":"Soft Spot","id":"2aL4lMGhWdPpyPL6COPou7","color":"#5e534b","ink":"#efdfd3"},{"artist":"Billie Eilish","song":"ocean eyes","id":"2uIX8YMNjGMD7441kqyyNU","color":"#49544c","ink":"#dcd9bb"},{"artist":"Adele","song":"Someone Like You","id":"3bNv3VuUOKgrf5hu3YcuRo","color":"#574d45","ink":"#e9d6c2"},{"artist":"No Guidnce","song":"Is It A Crime?","id":"1qMGKezowkSv2yAft4K74l","color":"#593a31","ink":"#f3dec4"},{"artist":"OSA","song":"Test Of Time","album":"2xARgsu8biG9O45h0twQPP","id":"","color":"#4f584e","ink":"#f3ddbd"},{"artist":"GIVĒON","song":"Heartbreak Anniversary","id":"2QfznFotJNZmnIEYFdzE5T","color":"#555049","ink":"#efe0c7"},{"artist":"Joji","song":"SLOW DANCING IN THE DARK","id":"0rKtyWc8bvkriBthvHKY8d","color":"#493a38","ink":"#f1e2d5"}];
-const byId=id=>document.getElementById(id);
-let chosen=-1, needleDown=false, currentIframe=null, moving=false;
-let sourceMode='none';const freeJazz=[{name:'Long Stroll',url:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Long%20Stroll.mp3'},{name:'Night on the Docks – Trumpet',url:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Night%20on%20the%20Docks%20-%20Trumpet.mp3'},{name:'On the Cool Side',url:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/On%20the%20Cool%20Side.mp3'},{name:'Spy Glass',url:'https://incompetech.com/music/royalty-free/mp3-royaltyfree/Spy%20Glass.mp3'}];
-const ownedAudio = new Audio();
-ownedAudio.preload='metadata';
-ownedAudio.volume=.65;
-const bundledAudio = {0:'./assets/audio/bruno-mars-when-i-was-your-man.mp3',1:'./assets/audio/keshi-limbo.mp3',2:'./assets/audio/Billie-Eilish-birds-of-a-feather.mp3',3:'./assets/audio/Adele-Easy-On-Me.mp3',4:'./assets/audio/bruno-mars-lady-gaga-Die-With-A-Smile.mp3',5:'./assets/audio/keshi-Soft-Spot.mp3',6:'./assets/audio/ocean-eyes.mp3',7:'./assets/audio/adele-someone-like-you.mp3',8:'./assets/audio/no-guidance-is-it-a-crime.mp3',9:'./assets/audio/Test%20Of%20Time.mp3',10:'./assets/audio/GIV%C4%92ON-%20Heartbreak-Anniversary.mp3',11:'./assets/audio/Joji%20-%20SLOW%20DANCING%20IN%20THE%20DARK.mp3'};
-let localUrls = Object.create(null);
-let localFiles = Object.create(null);
-let ownedKey = null;
-let localPlaying = false;
-const audioDb = new Promise(resolve => {
-  if(!('indexedDB' in window)){resolve(null);return;}
-  const open=indexedDB.open('afterhours-audio-v1',1);
-  open.onupgradeneeded=()=>open.result.createObjectStore('files');
-  open.onsuccess=()=>resolve(open.result);
-  open.onerror=()=>resolve(null);
-});
-async function readStored(index){
- const db=await audioDb;if(!db)return null;
- return new Promise(resolve=>{const tx=db.transaction('files','readonly'),req=tx.objectStore('files').get(String(index));req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>resolve(null);});
-}
-async function saveStored(index,file){
- const db=await audioDb;if(!db)return false;
- return new Promise(resolve=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').put(file,String(index));tx.oncomplete=()=>resolve(true);tx.onerror=()=>resolve(false);tx.onabort=()=>resolve(false);});
-}
-async function removeStored(index){
- const db=await audioDb;if(!db)return;
- return new Promise(resolve=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').delete(String(index));tx.oncomplete=()=>resolve();tx.onerror=()=>resolve();});
-}
-function prettyTime(value){if(!Number.isFinite(value))return '0:00';return Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0')}
-function updateProgress(){
- byId('elapsed').textContent=prettyTime(ownedAudio.currentTime);
- byId('duration').textContent=prettyTime(ownedAudio.duration);
- byId('localSeek').value=ownedAudio.duration?String(Math.round(ownedAudio.currentTime/ownedAudio.duration*1000)):'0';
- byId('localSeek').disabled=!Number.isFinite(ownedAudio.duration)||ownedAudio.duration<=0;
-}
-function stopOwned(reset=true){
- ownedAudio.pause();localPlaying=false;
- if(reset){try{ownedAudio.currentTime=0}catch(e){}}
- updateProgress();
-}
-function syncLocalAudioUI(index,hasFile){
- if(index!==chosen)return;
- game.classList.toggle('has-local-audio',Boolean(hasFile));
- byId('spotifyOpen').hidden=Boolean(hasFile);
- if(hasFile){
-  byId('spotifyMount').replaceChildren();
-  currentIframe=null;
-  announcePlayback(tracks[index].song+' is ready. Press ▶ to listen.');
- }else{
-  announcePlayback('Direct audio is unavailable for this record. Use its official listening option.');
- }
-}
-function updateVinylState(on){
- needleDown=on;
- byId('vinyl').classList.toggle('spinning',on);
- byId('tonearm').classList.toggle('down',on);
- byId('needleStatus').textContent=on?'NEEDLE DOWN':'NEEDLE UP';
-}
-async function prepareLocal(index,{autoPlay=false}={}){
- ownedKey=index;stopOwned();ownedAudio.removeAttribute('src');ownedAudio.load();
- const stored=localFiles[index]||await readStored(index);
- if(ownedKey!==index||chosen!==index)return;
- if(stored){
-  sourceMode='local';localFiles[index]=stored;
-  if(localUrls[index])URL.revokeObjectURL(localUrls[index]);
-  localUrls[index]=URL.createObjectURL(stored);
-  ownedAudio.src=localUrls[index];ownedAudio.load();
-  byId('playbackExplainer').textContent='Ready: '+stored.name+' · Press ▶ on the turntable';
-  
-  syncLocalAudioUI(index,true);
-  if(autoPlay){
-   if(typeof pauseJazz==='function'&&!jazzAudio.paused)pauseJazz();
-   try{
-    await ownedAudio.play();
-    if(chosen===index){localPlaying=true;updateVinylState(true);setHint('Now playing '+tracks[index].song+' from your local audio');}
-   }catch{if(chosen===index)setHint('Song ready — press ▶ to play it');}
-  }
- }else{
-  // A repository-hosted recording can play directly once its file is present.
-  // Check for the asset first: a missing file must not falsely show as playable.
-  const bundled=bundledAudio[index];
-  let available=false;
-  if(bundled){
-   try{const response=await fetch(bundled,{method:'HEAD',cache:'no-store'});available=response.ok;}catch{}
-  }
-  if(ownedKey!==index||chosen!==index)return;
-  if(available){
-   sourceMode='local';
-   ownedAudio.src=bundled;ownedAudio.load();
-   byId('playbackExplainer').textContent='Ready: '+tracks[index].song+' · Click the record or press ▶';
-   
-   syncLocalAudioUI(index,true);
-  }else{
-   sourceMode='none';
-   byId('playbackExplainer').textContent='Direct playback is unavailable for this record. Use its official listening link.';
-   
-   syncLocalAudioUI(index,false);
-  }
- }
- updateProgress();
-}
-ownedAudio.addEventListener('timeupdate',updateProgress);
-ownedAudio.addEventListener('loadedmetadata',updateProgress);
-ownedAudio.addEventListener('ended',()=>{localPlaying=false;updateVinylState(false);if(sourceMode==='radio'){byId('radioState').textContent='ENDED';byId('radioPlay').textContent='▶ REPLAY JAZZ'}setHint('The record has finished. Press ▶ to replay.');});
-ownedAudio.addEventListener('pause',()=>{localPlaying=false;updateVinylState(false);if(sourceMode==='radio'){byId('radioState').textContent='PAUSED';byId('radioPlay').textContent='▶ RESUME JAZZ'}});
-ownedAudio.addEventListener('error',()=>{if(sourceMode==='radio'){byId('radioState').textContent='UNAVAILABLE';byId('radioPlay').textContent='▶ RETRY JAZZ'}else byId('playbackExplainer').textContent='This audio file could not be played. Try MP3, WAV or another supported format.';updateVinylState(false);});
-
-const game=byId('game'), hint=byId('hint'), hand=byId('hand');
-
-/* Safe-space welcome and Quiet Mode never block music or records. */
-const sanctuaryNote=byId('sanctuaryNote'),dismissWelcome=byId('dismissWelcome'),quietSwitch=byId('quietSwitch');
-let welcomeDismissed=false;
-try{welcomeDismissed=sessionStorage.getItem('afterHoursWelcomed')==='yes'}catch{}
-if(welcomeDismissed){sanctuaryNote.classList.add('dismissed');sanctuaryNote.hidden=true;}
-dismissWelcome.addEventListener('click',()=>{
- sanctuaryNote.classList.add('dismissed');
- sanctuaryNote.hidden=true;
- try{sessionStorage.setItem('afterHoursWelcomed','yes')}catch{}
-});
-quietSwitch.addEventListener('click',()=>{
- const active=game.classList.toggle('quiet-active');
- quietSwitch.setAttribute('aria-pressed',String(active));
- quietSwitch.innerHTML=active?'<span aria-hidden="true">☼</span> Show Prompts':'<span aria-hidden="true">☾</span> Quiet Mode';
- quietSwitch.title=active?'Restore extra on-screen prompts':'Hide extra on-screen prompts';
-});
-
-function setHint(text){hint.textContent=text;}
-let selectionTimer=null;
-let selectionGeneration=0;
-function lift(){updateVinylState(false);}
-function place(index,button){
- if(moving||index<0||index>=tracks.length)return;
- moving=true;
- const generation=++selectionGeneration;
- const data=tracks[index];
- chosen=index;
- game.classList.remove('has-local-audio');
- byId('spotifyOpen').hidden=Boolean(bundledAudio[index]);
- // Keep the vinyl artwork in sync whether selection came from 3D, mobile, or the HTML fallback.
- window.afterHours3D?.selectRecord(index);
- lift();stopOwned();
- sourceMode='none';
- byId('sourceDrawer').open=false;
- byId('spotifyMount').replaceChildren();
- currentIframe=null;
- prepareLocal(index,{autoPlay:false});
- announcePlayback('Checking saved audio for '+data.song+'…');
- setHint('Taking '+data.song+' from the shelf…');
- const complete=()=>{
-   if(generation!==selectionGeneration)return;
-   moving=false;selectionTimer=null;
-   game.classList.add('playing-view');
-   byId('song').textContent=data.song;
-   byId('artist').textContent=data.artist;
-   byId('label').style.background=data.color;
-   byId('label').style.color=data.ink;
-   setHint(sourceMode==='local'?'Click the record or press ▶ to play '+data.song:'Record ready · Select an available listening option.');
- };
- if(document.documentElement.classList.contains('three-ready')){
-   selectionTimer=setTimeout(complete,matchMedia('(prefers-reduced-motion: reduce)').matches?180:1600);
-   return;
- }
- const rect=button.getBoundingClientRect(),fly=byId('fly');
- fly.style.cssText='display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,'+data.color+',#17110e);color:'+data.ink+';left:'+rect.left+'px;top:'+rect.top+'px;width:'+rect.width+'px;height:'+rect.height+'px;';
- fly.textContent=data.artist;fly.classList.remove('flymove');
- requestAnimationFrame(()=>requestAnimationFrame(()=>{fly.classList.add('flymove');fly.style.left=(innerWidth*.50-60)+'px';fly.style.top=(innerHeight*.66-40)+'px';fly.style.width='120px';fly.style.height='120px';}));
- selectionTimer=setTimeout(()=>{fly.style.display='none';fly.classList.remove('flymove');complete();},840);
-}
-
-/* A commercial track cannot be streamed as a raw audio file from Spotify.
-   Offer its real track page and an optional embedded player, without promising
-   turntable-controlled playback. Free CC jazz and user audio play directly. */
-function spotifyTrackUrl(){
- const track=tracks[chosen];
- if(!track)return null;
- if(track.id)return 'https://open.spotify.com/track/'+encodeURIComponent(track.id);
- if(track.album)return 'https://open.spotify.com/album/'+encodeURIComponent(track.album);
- return null;
-}
-function announcePlayback(message){
- const node=byId('playbackExplainer');
- if(node)node.textContent=message;
-}
-function showSpotifyEmbed(){
- const target=spotifyTrackUrl();
- if(!target)return false;
- byId('sourceDrawer').open=true;
- if(!currentIframe){
-  const iframe=document.createElement('iframe');
-  iframe.className='spotify';
-  iframe.title='Spotify player for '+tracks[chosen].song;
-  iframe.src=target.replace('open.spotify.com/','open.spotify.com/embed/');
-  iframe.allow='autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
-  iframe.loading='eager';
-  iframe.referrerPolicy='strict-origin-when-cross-origin';
-  byId('spotifyMount').replaceChildren(iframe);
-  currentIframe=iframe;
- }
- announcePlayback('Commercial songs play through Spotify, not the physical turntable controls. Press Play inside Spotify, or open the song in Spotify.');
- setHint('Use the Spotify player below or open the selected track in Spotify.');
- return true;
-}
-byId('spotifyOpen').addEventListener('click',()=>{
- if(chosen<0||sourceMode==='local')return;
- showSpotifyEmbed();
- const url=spotifyTrackUrl();
- if(url){const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.click();}
-});
-
-byId('jazzQuickPlay').addEventListener('click',()=>{byId('sourceDrawer').open=true;playJazz()});
-async function lower(){
- if(chosen<0){setHint('Pick an album from the wall first.');return;}
- if(sourceMode==='local'&&ownedAudio.getAttribute('src')){
-  if(!ownedAudio.paused){ownedAudio.pause();setHint('Paused · Press ▶ to resume');return;}
-  try{if(typeof pauseJazz==='function'&&!jazzAudio.paused)pauseJazz();await ownedAudio.play();localPlaying=true;sourceMode='local';updateVinylState(true);setHint('Now playing '+tracks[chosen].song+' · Press ■ to stop');}
-  catch(e){updateVinylState(false);setHint('Unable to play this audio.');}
-  return;
- }
- // This physical button cannot start licensed streaming in Spotify.
- byId('needleStatus').textContent='SPOTIFY · USE PLAYER';
- showSpotifyEmbed();
-}
-function stop(){
- stopOwned();updateVinylState(false);
- byId('spotifyMount').replaceChildren();
- currentIframe=null;
- announcePlayback('Audio stopped. For this commercial song, use Spotify. Jazz and available local audio use the turntable controls.');
- setHint('Audio stopped · Choose a listening source.');
-}
-byId('localSeek').addEventListener('input',event=>{
- if(Number.isFinite(ownedAudio.duration)&&ownedAudio.duration>0)ownedAudio.currentTime=ownedAudio.duration*Number(event.target.value)/1000;
-});
-
-/* Separate room soundtrack: album selection and local files never interrupt it.
-   Browsers block unprompted audible autoplay, so attempt immediately and
-   resume from the first genuine pointer/key interaction when necessary. */
-const jazzAudio=new Audio();
-jazzAudio.preload='auto';
-jazzAudio.volume=.65;
-let jazzIndex=0,jazzWantsPlayback=true,jazzBlocked=false,jazzStartPending=false;
-jazzAudio.src=freeJazz[0].url;
-function jazzUI(state){
- const playing=!jazzAudio.paused;
- byId('ambientTitle').textContent=freeJazz[jazzIndex].name;
- byId('ambientState').textContent=state||(playing?'Playing · live jazz':'Jazz paused');
- byId('ambientToggle').textContent=playing?'Ⅱ Pause jazz':'▶ Play jazz';
- byId('ambientToggle').setAttribute('aria-label',playing?'Pause background jazz':'Play background jazz');
- byId('radioState').textContent=playing?'PLAYING':jazzBlocked?'TAP TO PLAY':'PAUSED';
- byId('radioPlay').textContent=playing?'Ⅱ PAUSE JAZZ':'▶ PLAY JAZZ';
- byId('jazzQuickPlay').textContent=playing?'Ⅱ Pause background jazz':'▶ Play background jazz';
-}
-async function startJazz(){
- if(jazzStartPending||!jazzWantsPlayback)return;
- if(!jazzAudio.src)jazzAudio.src=freeJazz[jazzIndex].url;
- jazzStartPending=true;
- try{await jazzAudio.play();jazzBlocked=false;jazzUI('Playing · trumpet & jazz');}
- catch(e){jazzBlocked=true;jazzUI('Tap Play to hear the room');}
- finally{jazzStartPending=false;}
-}
-function pauseJazz(){jazzWantsPlayback=false;jazzAudio.pause();jazzBlocked=false;jazzUI('Jazz paused');}
-async function playJazz(){
- if(!jazzAudio.paused){pauseJazz();return;}
- jazzWantsPlayback=true;
- await startJazz();
-}
-jazzAudio.addEventListener('play',()=>jazzUI('Playing · trumpet & jazz'));
-jazzAudio.addEventListener('pause',()=>jazzUI(jazzWantsPlayback?'Ready to play':'Jazz paused'));
-jazzAudio.addEventListener('ended',()=>{
- jazzIndex=(jazzIndex+1)%freeJazz.length;
- byId('radioTrack').value=String(jazzIndex);
- jazzAudio.src=freeJazz[jazzIndex].url;
- jazzWantsPlayback=true;startJazz();
-});
-jazzAudio.addEventListener('error',()=>{
- // If a music host is temporarily unavailable, move to the next licensed song.
- if(!jazzWantsPlayback)return;
- if(!jazzAudio.dataset){} // intentionally no shared audio state
- jazzIndex=(jazzIndex+1)%freeJazz.length;
- byId('radioTrack').value=String(jazzIndex);
- jazzAudio.src=freeJazz[jazzIndex].url;
- jazzBlocked=true;jazzUI('Track unavailable · tap Play');
-});
-byId('ambientToggle').addEventListener('click',playJazz);
-byId('radioPlay').addEventListener('click',playJazz);
-byId('radioTrack').addEventListener('change',()=>{
- jazzIndex=Number(byId('radioTrack').value);
- jazzAudio.src=freeJazz[jazzIndex].url;
- jazzWantsPlayback=true;
- startJazz();
-});
-// A gesture is required by Chrome/Safari for audible autoplay. Do not prevent
-// the underlying click, and do not override a visitor who manually paused jazz.
-function unlockJazz(){
- if(jazzWantsPlayback&&jazzAudio.paused&&!jazzStartPending)startJazz();
-}
-document.addEventListener('pointerdown',unlockJazz,{passive:true});
-document.addEventListener('keydown',unlockJazz);
-jazzUI('Tap anywhere to start jazz');
-// Attempt autoplay when visiting; browser restrictions may defer until interaction.
-startJazz();
-byId('shelves').addEventListener('click',event=>{const el=event.target.closest('[data-record]');if(el)place(Number(el.dataset.record),el);});
-
-/* Mobile users get large touch targets and artwork rather than tiny 3D raycast hit areas. */
-const mobileRecordGrid=byId('mobileRecordGrid');
-const originals=[...document.querySelectorAll('button.sleeve[data-record]')];
-for(const original of originals){
- const i=Number(original.dataset.record);
- const button=document.createElement('button');button.type='button';button.className='mobile-record';
- button.setAttribute('aria-label',original.getAttribute('aria-label')||'Select record');
- button.dataset.index=String(i);
- const artwork=document.createElement('span');artwork.className='mobile-cover';
- const img=document.createElement('img');img.alt='';img.loading='lazy';
- const fallback=document.createElement('span');fallback.className='mobile-cover-fallback';fallback.textContent=tracks[i].artist;
- fallback.style.background=tracks[i].color;
- artwork.append(img,fallback);
- const title=document.createElement('span');title.className='mobile-record-title';title.textContent=tracks[i].song;
- const artist=document.createElement('span');artist.className='mobile-record-artist';artist.textContent=tracks[i].artist;
- const sync=()=>{
-  const originalImage=original.querySelector('img.cover-image');
-  const src=originalImage?.getAttribute('src');
-  if(src){img.src=src;img.style.display='block';}
- };
- img.addEventListener('load',()=>fallback.style.display='none');
- img.addEventListener('error',()=>{img.style.display='none';fallback.style.display='grid'});
- original.addEventListener('coverready',sync);
- sync();
- button.append(artwork,title,artist);
- button.addEventListener('click',()=>{
-  if(moving)return;
-  window.afterHours3D?.selectRecord(i);
-  place(i,original);
- });
- mobileRecordGrid.appendChild(button);
-}
-
-
-const masterVolume=byId('masterVolume'), volumeValue=byId('volumeValue'), muteVolume=byId('muteVolume');
-let lastNonZeroVolume=.65;
-function applyVolume(value){
- const vol=Math.max(0,Math.min(1,Number(value)||0));
- ownedAudio.volume=vol;ownedAudio.muted=vol===0;
- jazzAudio.volume=vol;jazzAudio.muted=vol===0;
- masterVolume.value=String(Math.round(vol*100));
- volumeValue.textContent=Math.round(vol*100)+'%';
- muteVolume.textContent=vol===0?'◖×':'◖))';
- muteVolume.setAttribute('aria-label',vol===0?'Unmute audio':'Mute audio');
- if(vol>0)lastNonZeroVolume=vol;
-}
-masterVolume.addEventListener('input',()=>applyVolume(Number(masterVolume.value)/100));
-muteVolume.addEventListener('click',()=>applyVolume(ownedAudio.muted?lastNonZeroVolume:0));
-function exitTurntable(){
- if(!game.classList.contains('playing-view')&&!moving)return;
- selectionGeneration++;
- if(selectionTimer!==null){clearTimeout(selectionTimer);selectionTimer=null;}
- moving=false;
- byId('fly').style.display='none';
- stop();
- game.classList.remove('playing-view');
- chosen=-1;
- sourceMode='none';game.classList.remove('has-local-audio');
- setHint('Pick another record from the wall');
-}
-window.exitTurntable=exitTurntable;
-
-byId('turntableMini').addEventListener('click',()=>{if(chosen<0)setHint('Choose a record from the wall first');else game.classList.add('playing-view');});
-byId('start').addEventListener('click',lower);byId('stop').addEventListener('click',stop);
-function updateAudioButtons(){
- const playing=sourceMode!=='none' && !ownedAudio.paused && !ownedAudio.ended && !!ownedAudio.getAttribute('src');
- byId('start').textContent=playing?'Ⅱ':'▶';
- byId('start').setAttribute('aria-label',playing?'Pause direct audio':'Play selected audio');
- byId('start').title=playing?'Pause direct audio':'Play selected audio';
- if(sourceMode==='radio'){
-  byId('radioState').textContent=playing?'PLAYING':(ownedAudio.ended?'ENDED':'PAUSED');
-  byId('radioPlay').textContent=playing?'Ⅱ PAUSE JAZZ':'▶ PLAY JAZZ';
- }
-}
-ownedAudio.addEventListener('playing',()=>{updateVinylState(true);updateAudioButtons();});
-ownedAudio.addEventListener('pause',()=>{updateVinylState(false);updateAudioButtons();});
-ownedAudio.addEventListener('ended',()=>{updateVinylState(false);updateAudioButtons();});
-ownedAudio.addEventListener('error',()=>{updateVinylState(false);updateAudioButtons();});
-byId('sourceDrawer').addEventListener('toggle',()=>{byId('sourceDrawer').setAttribute('aria-expanded',String(byId('sourceDrawer').open))});
-if(matchMedia('(pointer:fine)').matches){addEventListener('pointermove',event=>{hand.style.left=event.clientX+'px';hand.style.top=event.clientY+'px';hand.classList.toggle('reach',Boolean(event.target.closest('.sleeve,.metalbutton,.back')));});}
-addEventListener('keydown',event=>{if(event.key==='Escape'&&game.classList.contains('playing-view'))exitTurntable();});
-
-const coverMetadata=[["Bruno Mars","Unorthodox Jukebox","When I Was Your Man"],["keshi","GABRIEL","LIMBO"],["Billie Eilish","HIT ME HARD AND SOFT","BIRDS OF A FEATHER"],["Adele","30","Easy On Me"],["Lady Gaga","Die With A Smile","Die With A Smile"],["keshi","Requiem","Soft Spot"],["Billie Eilish","dont smile at me","ocean eyes"],["Adele","21","Someone Like You"],["No Guidnce","Is It A Crime?","Is It A Crime?"],["OSA","Quarter Life Crisis","Test Of Time"],["GIVĒON","Heartbreak Anniversary","Heartbreak Anniversary"],["Joji","SLOW DANCING IN THE DARK","SLOW DANCING IN THE DARK"]];
-// Stable, verified Apple Music *album IDs* for the three covers that were missing.
-const catalogAlbums={
-  7:{id:1544491232,artist:'Adele',album:'21'},
-  8:{id:1870886530,artist:'No Guidnce',album:'Is It A Crime? EP'},
-  9:{id:1850874178,artist:'OSA',album:'Quarter Life Crisis'}
-};
-const normalized=v=>String(v||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
-function itunesJSON(url){
- return new Promise((resolve,reject)=>{
-  let done=false;
-  const callback='afterHoursCatalog'+Math.random().toString(36).slice(2);
-  const script=document.createElement('script');
-  const timeout=setTimeout(()=>finish(null),5500);
-  function finish(value){if(done)return;done=true;clearTimeout(timeout);delete window[callback];script.remove();value?resolve(value):reject(new Error('Catalog unavailable'));}
-  window[callback]=result=>finish(result);
-  script.onerror=()=>finish(null);
-  script.src=url+(url.includes('?')?'&':'?')+'callback='+callback;
-  document.head.appendChild(script);
- });
-}
-async function getCatalog(url){
- try{const r=await fetch(url);if(!r.ok)throw Error('Catalog request failed');return await r.json();}
- catch{return itunesJSON(url);}
-}
-function highResolutionArtwork(value){
- if(!value)return null;
- return value.replace(/\/\d+x\d+bb(?:-\d+)?\.(jpg|jpeg|png)$/i,'/600x600bb.$1').replace('100x100bb','600x600bb');
-}
-async function officialCover(entry,index){
- // Explicit album lookup first, so an unrelated song with similar name can't be chosen.
- const pinned=catalogAlbums[index];
- if(pinned){
-  try{
-   const data=await getCatalog('https://itunes.apple.com/lookup?'+new URLSearchParams({id:String(pinned.id),country:'US'}));
-   const album=(data.results||[]).find(r=>r.wrapperType==='collection'&&r.artworkUrl100);
-   if(album && normalized(album.artistName).includes(normalized(pinned.artist)) && normalized(album.collectionName).includes(normalized(pinned.album).slice(0,7))){
-     return highResolutionArtwork(album.artworkUrl100);
-   }
-  }catch{}
- }
- const [artist,album,song]=entry;
- try{
-  const url='https://itunes.apple.com/search?'+new URLSearchParams({term:artist+' '+album+' '+song,entity:'song',limit:'50',country:'US'});
-  const records=(await getCatalog(url)).results||[];
-  const a=normalized(artist),b=normalized(album),c=normalized(song);
-  const matches=records.filter(r=>r.artworkUrl100&&normalized(r.artistName).includes(a));
-  const score=r=>{const x=normalized(r.collectionName),y=normalized(r.trackName);return (x===b?100:0)+(y===c?70:0)+(x.includes(b)?25:0);};
-  matches.sort((x,y)=>score(y)-score(x));
-  return matches.length?highResolutionArtwork(matches[0].artworkUrl100):null;
- }catch{return null;}
-}
-function showCover(sleeve,url,entry,index){
- const probe=new Image();
- // Safari / Chrome may block canvas textures from hosts without CORS; Apple's CDN
- // normally serves cross-origin artwork. Keep the existing fallback on failure.
- probe.crossOrigin='anonymous';
- probe.onload=()=>{
-  let img=sleeve.querySelector('img.cover-image');
-  if(!img){
-   img=document.createElement('img');img.className='cover-image';
-   img.alt=entry[1]+' cover art by '+entry[0];
-   img.loading='eager';img.decoding='async';sleeve.prepend(img);
-  }
-  img.style.display='block';img.src=url;
-  sleeve.dispatchEvent(new CustomEvent('coverready',{bubbles:true,detail:{url,index}}));
- };
- probe.onerror=()=>{};
- probe.src=url;
-}
-async function loadOfficialCovers(){
- await Promise.all(coverMetadata.map(async(entry,index)=>{
-  const sleeve=document.querySelector('button.sleeve[data-record="'+index+'"]');
-  if(!sleeve)return;
-  const url=await officialCover(entry,index);
-  if(url)showCover(sleeve,url,entry,index);
- }));
-}
-loadOfficialCovers();
-</script><script>
-(function(){
- const fallback=setTimeout(function(){
-  const app=document.getElementById('game');
-  if(app&&!app.classList.contains('scene-settled')){
-   document.getElementById('startupCaption').textContent='Welcome in. The simple listening room is ready.';
-   app.classList.add('scene-settled');
-  }
- },6500);
- window.addEventListener('afterhours:ready',function(){clearTimeout(fallback)},{once:true});
-})();
-</script><script type="module" src="./scene3d.js"></script></body></html>
+  <p class="sr-only" id="live" role="status" aria-live="polite"></p>
+  <div class="veil" id="startupVeil"><span>after hours.</span><small>Preparing your quiet space…</small></div>
+</main>
+<noscript><p class="noscript">After Hours needs JavaScript to play records.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
