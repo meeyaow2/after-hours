@@ -44,8 +44,9 @@ export function createRecordPlayer(onChange) {
   audio.addEventListener('waiting', () => { if (!change && status === 'playing') { stuckAt = audio.currentTime; set('loading'); } });
   // Safari can leave out 'playing' after a hold. A song that is moving is playing.
   audio.addEventListener('timeupdate', () => { if (!change && begun && !audio.paused && audio.currentTime > stuckAt) set('playing'); });
-  audio.addEventListener('pause', () => { if (!change && begun && !audio.ended && (status === 'playing' || status === 'loading')) { begun = false; set('paused'); } });
-  audio.addEventListener('ended', () => { if (!change && begun) { begun = false; set('ended'); } });
+  // Events can arrive late, so each is checked against what the song is doing now.
+  audio.addEventListener('pause', () => { if (!change && begun && audio.paused && !audio.ended && (status === 'playing' || status === 'loading')) { begun = false; set('paused'); } });
+  audio.addEventListener('ended', () => { if (!change && begun && audio.ended) { begun = false; set('ended'); } });
   audio.addEventListener('loadedmetadata', () => { if (status === 'loading' && !begun && !priming) set('ready'); onChange(); });
   audio.addEventListener('durationchange', onChange);
   audio.addEventListener('error', () => { if (!change && source && audio.getAttribute('src')) { cancel(); set('error'); } });

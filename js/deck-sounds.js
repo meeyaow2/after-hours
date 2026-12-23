@@ -43,13 +43,20 @@ export function kitFor(ctx, out) {
 }
 
 export function createDeckSounds({ isMuted }) {
-  let ctx = null, out = null, silent = false;
+  let ctx = null, out = null, silent = false, waking = null;
+  function sound(name) {
+    const level = ctx.createGain();
+    level.gain.value = Math.min(1.4, settings.recordVolume / .65);
+    level.connect(out);
+    DECK_SOUNDS[name](kitFor(ctx, level), ctx.currentTime + .005);
+    setTimeout(() => level.disconnect(), 2000);
+  }
   return {
     get on() { return settings.deckSounds; },
     set on(value) { save({ deckSounds: value }); },
     silence(value) { silent = value; if (out) out.gain.value = value ? 0 : 1; },
     /* Called from a press, the only time a browser lets sound begin. */
-    async wake() {
+    wake: () => (waking = (async () => {
       try {
         if (!ctx) {
           ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -57,15 +64,14 @@ export function createDeckSounds({ isMuted }) {
         }
         await ctx.resume();
       } catch { /* no sound device: the room works without */ }
-    },
+    })()),
     /* True if it sounded. Follows the record's volume, so the two stay in balance. */
     play(name) {
-      if (!settings.deckSounds || silent || isMuted() || !settings.recordVolume || ctx?.state !== 'running') return false;
-      const level = ctx.createGain();
-      level.gain.value = Math.min(1.4, settings.recordVolume / .65);
-      level.connect(out);
-      DECK_SOUNDS[name](kitFor(ctx, level), ctx.currentTime + .005);
-      setTimeout(() => level.disconnect(), 2000);
+      if (!settings.deckSounds || silent || isMuted() || !settings.recordVolume || !ctx) return false;
+      if (ctx.state === 'running') { sound(name); return true; }
+      // The first press may still be waking the speakers. Late by a moment is fine; later is not.
+      const asked = performance.now();
+      waking.then(() => { if (ctx.state === 'running' && performance.now() - asked < 400) sound(name); });
       return true;
     },
   };

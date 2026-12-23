@@ -159,6 +159,10 @@ test('a browser that never says playing, and a pause in the first instant, are b
     player.pause();
     return player.status;
   })).toBe('paused');
+  await page.evaluate(() => afterHours.player.play());                     // and an old pause notice arriving late
+  await page.evaluate(() => afterHours.player.begin());
+  await expect.poll(() => status(page)).toBe('playing');
+  expect(await page.evaluate(() => { afterHours.player.audio.dispatchEvent(new Event('pause')); return afterHours.player.status; })).toBe('playing');
 });
 
 test('the flat turntable waits for its needle too, and moving through a song lifts it', async ({ page }) => {
