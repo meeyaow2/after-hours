@@ -17,6 +17,7 @@ Each record plays its own song. Background jazz is separate, with its own contro
 
 ### Adding your own music
 
+- **From the shelves:** until any song has been added, *Add your songs* sits beside the sound and atmosphere buttons. Choose all twelve files, or drop them or their folder anywhere on the page. In a folder, anything that isn't music, and the site's own jazz, is passed over.
 - **In the player:** a record with no song offers *Add songs*. Choose one file for that record, or all twelve together. If play was already pressed, the record starts as soon as its song arrives.
 - **In the Sound menu:** *My music* imports many files at once.
 
@@ -30,6 +31,12 @@ Each record plays its own song. Background jazz is separate, with its own contro
 - *Remove* deletes the browser's copy. The original file isn't touched.
 
 ## Background jazz
+
+- It fades in on entering. If the browser blocks that, it starts at the first press or key.
+- It fades out when a record is played, and back in when the record ends, is stopped or is swapped. A paused record keeps the jazz away. The Sound menu can also leave it off afterwards, or keep it going.
+- It doesn't start by itself if it was turned off, if everything was muted, or in Quiet mode. Turning Quiet mode on fades it out. It can still be started by hand there.
+- Its volume is its own, on iPhones too, where it passes through Web Audio because the page can't set a player's volume.
+- *Bayou Farewell*, *Kelli's Number* and *Walk That Dog* take turns. The two livelier pieces play only when chosen. That split comes from measuring how bright and busy each recording is.
 
 Five public domain recordings by the U.S. Army Blues and the U.S. Air Force's Airmen of Note, in `assets/music/`. Sources and evidence are in [`CREDITS.md`](CREDITS.md). They are public domain in the United States; other countries may treat them differently. The credit says the bands don't endorse the site.
 

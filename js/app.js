@@ -5,7 +5,7 @@ import { createFlatRoom } from './flat.js';
 import { stillFits, sleeveSpots } from './still.js';
 import { loadCovers } from './covers.js';
 import { createAmbience } from './ambience.js';
-import { createLibrary, isLoose, titleInside } from './library.js';
+import { createLibrary, isLoose, titleInside, musicDropped } from './library.js';
 import { ATMOSPHERES, DEFAULT_ATMOSPHERE } from './scene/atmospheres.js';
 
 const $ = id => document.getElementById(id);
@@ -134,7 +134,6 @@ function choose(i) {
     room.fetch(i);                           // puts away the record that is out, if any, first
     const old = room.returning();
     wantsPlay = false;
-    jazz.recordStopped();
     loaded = i;
     player.load(sourceFor(i), { fade: true });
     $('copyNote').textContent = '';
@@ -193,7 +192,7 @@ async function startRecord() {
     return;
   }
   if (player.running) { player.pause(); announce('Paused.'); return; }
-  if (await player.play()) { jazz.recordStarted(); announce(`Playing ${player.source.title} by ${player.source.artist}.`); }
+  if (await player.play()) { announce(`Playing ${player.source.title} by ${player.source.artist}.`); }
 }
 function stopRecord() {
   wantsPlay = false;
@@ -221,9 +220,11 @@ function followNeedle() {
 }
 document.addEventListener('visibilitychange', followNeedle);
 
+/* The jazz makes way from the press of play until the record is over or stopped. */
 let wasSounding = false;
 function followJazz() {
-  const sounding = ['starting', 'playing', 'loading', 'paused'].includes(player.status) || ending === 'runout';
+  const sounding = (wantsPlay && Boolean(player.source?.url)) || player.running || player.buffering || player.status === 'paused' || ending === 'runout';
+  if (sounding && !wasSounding) jazz.recordStarted();
   if (wasSounding && !sounding) jazz.recordStopped();
   wasSounding = sounding;
 }
@@ -274,10 +275,13 @@ async function importMusic(files, note = $('musicNote')) {
   }
   importing = false;
   if (placed + loose && !visit) protect();
+  const missing = RECORDS.filter(r => !library.has(recordId(r))).map(r => r.song);
   note.textContent = [
     placed && `${placed} matched.`,
     loose && `${loose} ${loose === 1 ? 'needs' : 'need'} a record. ${note === $('musicNote') ? 'Choose below.' : 'Choose in the Sound menu, under My music.'}`,
     refused.length && `This browser can't play ${refused.slice(0, 3).join(', ')}${refused.length > 3 ? ` and ${refused.length - 3} more` : ''}.`,
+    missing.length > 0 && missing.length < 7 && `Still to add: ${missing.join(', ')}.`,
+    !missing.length && 'Every record is ready to play.',
     visit && 'This browser won\'t store files, so they last for this visit.',
   ].filter(Boolean).join(' ');
 }
@@ -289,7 +293,6 @@ function musicChanged(sort = false) {
     const asked = wantsPlay && !player.source.url;   // play was pressed before the song was here
     wantsPlay = asked;
     player.load(sourceFor(loaded));
-    jazz.recordStopped();
     if (asked && room.seated()) { wantsPlay = false; startRecord(); }
   }
   render();
@@ -341,7 +344,7 @@ function renderMusic(sort = false) {
 const clockTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const STATUS = {
   loading: 'Loading…', starting: 'Lowering the needle…', ready: 'Ready to play', playing: 'Playing', paused: 'Paused, needle lifted', ended: 'Side finished',
-  error: 'The music stopped loading. Check your connection, then press play.', missing: 'No song added yet',
+  error: 'The music stopped loading. Check your connection, then press play.', missing: 'Needs its song',
 };
 function render() {
   if (!room) return;
@@ -357,6 +360,7 @@ function render() {
   $('player').hidden = !(onDeck && has && !minimised);
   $('now').hidden = !(has && (!onDeck || minimised));
   $('hint').hidden = has || onDeck;
+  $('addMusic').hidden = has || onDeck || ON_THIS_COMPUTER || !library.opened || library.all().length > 0;
   $('shelves').inert = onDeck;
   buttons.forEach((b, i) => { if (i === loaded) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   if (has) {
@@ -366,17 +370,18 @@ function render() {
     const old = room.returning();
     const text = !room.seated() ? (wantsPlay ? 'Plays as soon as it lands' : old >= 0 ? `Returning ${RECORDS[old].song} first` : 'On its way to the turntable')
       : status === 'missing' && !library.opened ? STATUS.loading
-      : status === 'error' && kind === 'own' ? 'This file could not be played.' : STATUS[status] || '';
+      : status === 'error' && kind === 'own' ? 'This file could not be played.' : status === 'playing' && settings.mutedAll ? 'Playing, but all sound is muted' : STATUS[status] || '';
     $('playerStatus').textContent = text;
     $('nowState').textContent = status === 'error' ? 'Could not load' : text;
     $('kind').textContent = record.album === title ? '' : `From ${record.album}`;
     $('sleeveText').textContent = {
       own: `Playing from your file, ${file}.`,
       project: 'Playing the project\'s file, on this computer only.',
-      none: library.opened ? 'Add one song, or all twelve together. This browser keeps them for next time.' : '',
+      none: library.opened ? 'Choose all twelve files together and each finds its own record. This browser keeps them for next time.' : '',
     }[kind];
     $('addCopy').textContent = { own: 'Change file', project: 'Add your own copy', none: 'Add songs' }[kind];
     $('addCopy').hidden = !library.opened;
+    $('addCopy').className = kind === 'none' ? 'text-button' : 'link';
     $('copyFile').multiple = kind === 'none';
     $('removeCopy').hidden = kind !== 'own';
     $('nowOpen').setAttribute('aria-label', `Open the player for ${title}`);
@@ -426,14 +431,16 @@ function renderSound() {
   $('ambienceName').textContent = ambience.name;
   $('ambienceVolume').value = Math.round(settings.roomVolume * 100);
   $('soundToggle').classList.toggle('is-on', on || ambience.playing);
-  $('jazzState').textContent = jazz.status === 'error' ? 'The jazz could not be reached. Try again in a moment.' : jazz.status === 'loading' ? 'Loading…' : '';
+  $('jazzState').textContent = jazz.status === 'error' ? 'The jazz could not be reached. Try again in a moment.' : jazz.status === 'loading' ? 'Loading…'
+    : jazz.held ? (settings.whenRecordPlays === 'stop' ? '' : 'Comes back after the record.')
+    : settings.jazzOn && settings.quiet && !on ? 'Quiet mode keeps it from starting by itself.' : '';
 }
 
 let announceTimer = 0;
 function announce(text) { clearTimeout(announceTimer); announceTimer = setTimeout(() => { $('live').textContent = text; }, 60); }
 
 function openSound(open, focus = false) {
-  if (open) openRoom(false);
+  if (open) { openRoom(false); openSetup(false); }
   const was = !$('soundPanel').hidden;
   $('soundPanel').hidden = !open;
   $('soundToggle').setAttribute('aria-expanded', String(open));
@@ -441,10 +448,38 @@ function openSound(open, focus = false) {
   if (open && focus) $('soundTitle').focus({ preventScroll: true });
 }
 
+/* ---------- Adding the twelve songs, once ----------
+   From the shelves, or by dropping the files or their folder anywhere on the page. */
+function openSetup(open) {
+  const was = !$('setupPanel').hidden;
+  if (open) { openSound(false); openRoom(false); }
+  $('setupPanel').hidden = !open;
+  $('addMusic').setAttribute('aria-expanded', String(open));
+  if (open && !was) $('setupTitle').focus({ preventScroll: true });
+  else if (was && !open && $('setupPanel').contains(document.activeElement)) ($('addMusic').hidden ? $('soundToggle') : $('addMusic')).focus();
+}
+const JAZZ_FILES = MUSIC.map(t => t.url.split('/').pop());
+async function setUp(files) {
+  if (!files.length) return;
+  openSetup(true);
+  await importMusic(files, $('setupNote'));
+  if (!$('setupPanel').hidden) $('setupDone').focus();
+}
+const carriesFiles = e => e.dataTransfer?.types.includes('Files');
+addEventListener('dragover', e => { if (carriesFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; game.classList.add('dropping'); } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) game.classList.remove('dropping'); });
+addEventListener('drop', async e => {
+  if (!carriesFiles(e)) return;
+  e.preventDefault();
+  game.classList.remove('dropping');
+  const files = (await musicDropped(e.dataTransfer)).filter(f => !JAZZ_FILES.includes(f.name));
+  if (files.length) setUp(files); else { openSetup(true); $('setupNote').textContent = 'There was no music in that. Try the songs themselves, or the folder they are in.'; }
+});
+
 /* ---------- Atmosphere ---------- */
 function openRoom(open) {
   const was = !$('roomPanel').hidden;
-  if (open) openSound(false);
+  if (open) { openSound(false); openSetup(false); }
   $('roomPanel').hidden = !open;
   $('roomToggle').setAttribute('aria-expanded', String(open));
   if (open) $('roomPanel').querySelector('input:checked').focus({ preventScroll: true });
@@ -476,9 +511,11 @@ function setLamp(on) {
   announce(`Lamp ${on ? 'on' : 'off'}.`);
 }
 function silence(on) {
+  save({ mutedAll: on });
   for (const channel of [player, jazz, ambience]) channel.silence(on);
   $('muteAll').setAttribute('aria-pressed', String(on));
   $('soundToggle').classList.toggle('is-muted', on);
+  render();
 }
 
 /* ---------- Controls ---------- */
@@ -504,6 +541,10 @@ $('copyFile').addEventListener('change', e => {
 $('removeCopy').addEventListener('click', removeCopy);
 $('importMusic').addEventListener('click', () => $('musicFiles').click());
 $('musicFiles').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) importMusic(files); });
+$('addMusic').addEventListener('click', () => openSetup($('setupPanel').hidden));
+$('setupChoose').addEventListener('click', () => $('setupFiles').click());
+$('setupFiles').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; setUp(files); });
+$('setupDone').addEventListener('click', () => openSetup(false));
 $('masterVolume').addEventListener('input', e => player.setVolume(e.target.value / 100));
 $('muteVolume').addEventListener('click', () => player.toggleMute());
 player.audio.addEventListener('timeupdate', () => { if (room) progress(); });
@@ -512,6 +553,7 @@ MUSIC.forEach((t, i) => $('jazzTrack').add(new Option(`${t.name}, ${t.artist}`, 
 $('jazzToggle').addEventListener('click', () => (jazz.playing ? jazz.stop() : jazz.start()));
 $('jazzTrack').addEventListener('change', e => jazz.choose(Number(e.target.value)));
 $('jazzVolume').addEventListener('input', e => jazz.setVolume(e.target.value / 100));
+for (const press of ['pointerup', 'click', 'keydown']) addEventListener(press, () => jazz.nudge(), true);
 $('jazzWhen').addEventListener('change', e => save({ whenRecordPlays: e.target.value }));
 $('soundToggle').addEventListener('click', () => openSound($('soundPanel').hidden));
 $('muteAll').addEventListener('click', () => silence($('muteAll').getAttribute('aria-pressed') !== 'true'));
@@ -523,21 +565,23 @@ $('roomPanel').addEventListener('change', e => { if (e.target.name === 'atmosphe
 $('lampSwitch').addEventListener('change', e => setLamp(e.target.checked));
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest('#soundPanel,#soundToggle,.prop')) openSound(false);
+  if (!importing && !e.target.closest('#setupPanel,#addMusic')) openSetup(false);
   if (!e.target.closest('#roomPanel,#roomToggle,[data-prop=lamp]')) openRoom(false);
 });
-if (!volumeIsAdjustable) { $('recordLevel').classList.add('fixed-volume'); $('jazzLevel').hidden = true; $('volumeNote').hidden = false; }
+if (!volumeIsAdjustable) { $('recordLevel').classList.add('fixed-volume'); $('volumeNote').hidden = false; }
 
 function setQuiet(on) {
   save({ quiet: on });
   game.classList.toggle('quiet-active', on);
   $('quietSwitch').setAttribute('aria-pressed', String(on));
+  jazz.quietChanged();
   if (view === 'deck') { minimised = on; render(); }
 }
 $('quietSwitch').addEventListener('click', () => setQuiet(!settings.quiet));
 
 addEventListener('keydown', event => {
   if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
-  if (event.key === 'Escape') { if (!$('soundPanel').hidden) openSound(false); else if (!$('roomPanel').hidden) openRoom(false); else leave(); return; }
+  if (event.key === 'Escape') { if (!$('soundPanel').hidden) openSound(false); else if (!$('setupPanel').hidden) openSetup(false); else if (!$('roomPanel').hidden) openRoom(false); else leave(); return; }
   if (event.key === ' ' && loaded >= 0 && !event.target.closest('button,a,input,select')) { event.preventDefault(); startRecord(); }
 });
 
@@ -584,6 +628,8 @@ const settled = () => new Promise(done => {   // never swap rooms with a record 
 async function open() {
   enter(createFlatRoom(shared));
   setQuiet(settings.quiet);
+  silence(settings.mutedAll);
+  jazz.enter();
   renderRoom();
   renderSound();
   marquee(-1);

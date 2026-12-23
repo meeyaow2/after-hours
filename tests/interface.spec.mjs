@@ -39,13 +39,113 @@ test('covers show at once, and a missing one is found by search', async ({ page 
   expect(searches).toHaveLength(1);
 });
 
-test('nothing plays until asked', async ({ page }) => {
+const jazz = page => page.evaluate(() => { const { jazz: j } = afterHours; return { on: j.playing, sounding: !j.audio.paused, level: Math.round(j.level.volume * 100) }; });
+const jazzUp = (page, level = 35) => expect.poll(() => jazz(page)).toEqual({ on: true, sounding: true, level });
+const jazzGone = page => expect.poll(() => jazz(page)).toEqual({ on: false, sounding: false, level: 0 });
+/* A browser that holds sound back until the page has been pressed. */
+const strict = page => page.addInitScript(() => {
+  let pressed = false;
+  for (const e of ['pointerup', 'keydown']) window.addEventListener(e, () => { pressed = true; }, true);
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () { return pressed ? play.call(this) : Promise.reject(new DOMException('Press first', 'NotAllowedError')); };
+});
+
+test('the jazz comes on softly with the room, but a record never starts by itself', async ({ page }) => {
+  await strict(page);
   await open(page, FLAT);
-  await page.mouse.click(700, 60);
-  await page.keyboard.press('Tab');
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  expect(await jazz(page)).toMatchObject({ on: false, sounding: false });
+  await page.mouse.click(700, 60);                                           // the first press anywhere
+  const early = await jazz(page);
+  expect(early.level).toBeLessThan(20);                                      // it fades in
+  await jazzUp(page);
   await record(page, 2).click();
   await seated(page);
-  expect(await page.evaluate(() => [afterHours.jazz.playing, afterHours.player.audio.paused])).toEqual([false, true]);
+  expect(await page.evaluate(() => afterHours.player.audio.paused)).toBe(true);
+  expect((await jazz(page)).on).toBe(true);
+});
+
+test('the jazz fades out for a record, and back in after it is stopped or over', async ({ page }) => {
+  await open(page, FLAT);
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  await page.mouse.click(700, 60);
+  await jazzUp(page);
+  await record(page, 2).click();
+  await seated(page);
+  await page.evaluate(() => { window.levels = []; setInterval(() => window.levels.push(afterHours.jazz.level.volume), 50); });
+  await page.locator('#start').click();
+  await jazzGone(page);
+  const steps = await page.evaluate(() => window.levels.filter(v => v > .02 && v < .33).length);
+  expect(steps).toBeGreaterThan(5);                                          // gently, not cut
+  await expect.poll(() => status(page)).toBe('playing');
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('paused');
+  await page.waitForTimeout(400);
+  expect((await jazz(page)).on).toBe(false);                                 // a pause keeps the room for the record
+  await page.locator('#stop').click();
+  await jazzUp(page);
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('playing');
+  await jazzGone(page);
+  await page.locator('#localSeek').press('End');
+  await expect.poll(() => status(page)).toBe('ended');
+  await jazzUp(page);
+  await page.locator('#start').click();                                      // and swapping records brings it back too
+  await expect.poll(() => status(page)).toBe('playing');
+  await page.locator('#back').click();
+  await record(page, 4).click();
+  await jazzUp(page);
+});
+
+test('the jazz stays off if it was turned off, muted or in Quiet mode, and keeps its own volume', async ({ page }) => {
+  await open(page, FLAT);
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  const visit = async () => { await page.reload(); await expect(page.locator('#game')).toHaveClass(/scene-settled/); await page.mouse.click(700, 60); };
+  await page.mouse.click(700, 60);
+  await jazzUp(page);
+  await page.locator('#quietSwitch').click();
+  await jazzGone(page);
+  await visit();
+  await page.waitForTimeout(500);
+  expect((await jazz(page)).on).toBe(false);
+  await page.locator('#soundToggle').click();
+  await expect(page.locator('#jazzState')).toHaveText('Quiet mode keeps it from starting by itself.');
+  await page.locator('#jazzToggle').click();                                 // still there for the asking
+  await jazzUp(page);
+  await page.keyboard.press('Escape');
+  await page.locator('#quietSwitch').click();
+  await page.locator('#soundToggle').click();
+  await page.locator('#jazzVolume').fill('20');
+  await jazzUp(page, 20);
+  await expect(page.locator('#mixRecord')).toHaveValue('65');
+  await page.locator('#muteAll').click();
+  await visit();
+  await page.waitForTimeout(500);
+  expect((await jazz(page)).on).toBe(false);
+  await page.locator('#soundToggle').click();
+  await page.locator('#muteAll').click();
+  await jazzUp(page, 20);
+  await page.locator('#jazzToggle').click();
+  await jazzGone(page);
+  await visit();
+  await page.waitForTimeout(500);
+  expect((await jazz(page)).on).toBe(false);
+});
+
+test('where the page cannot set a volume, as on an iPhone, the jazz still has its own', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(HTMLMediaElement.prototype, 'volume', { get: () => 1, set() {} }));
+  await open(page, FLAT);
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  await page.mouse.click(700, 60);
+  await jazzUp(page);
+  await page.locator('#soundToggle').click();
+  await page.locator('#jazzVolume').fill('10');
+  await jazzUp(page, 10);
+  await page.keyboard.press('Escape');
+  await record(page, 2).click();
+  await seated(page);
+  await page.locator('#start').click();
+  await jazzGone(page);
 });
 
 test('music carries on at the shelves until stopped or swapped', async ({ page }) => {
@@ -167,8 +267,7 @@ test('record and jazz volumes are separate, and jazz yields as chosen', async ({
   await open(page, FLAT);
   test.skip(!await audible(page), 'No MP3 support in this browser build');
   await page.locator('#soundToggle').click();
-  await page.locator('#jazzWhen').selectOption('pause');
-  await page.locator('#jazzToggle').click();
+  await page.locator('#jazzWhen').selectOption('stop');
   await expect.poll(() => page.evaluate(() => afterHours.jazz.status)).toBe('playing');
   await page.locator('#jazzVolume').fill('20');
   await page.keyboard.press('Escape');
@@ -182,12 +281,14 @@ test('record and jazz volumes are separate, and jazz yields as chosen', async ({
   await expect.poll(() => page.evaluate(() => afterHours.jazz.audio.paused)).toBe(true);
   await expect.poll(() => page.evaluate(() => afterHours.player.audio.volume)).toBeCloseTo(0.8, 3);
   await page.locator('#stop').click();
-  await expect.poll(() => page.evaluate(() => afterHours.jazz.status)).toBe('playing');
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => afterHours.jazz.playing)).toBe(false);     // left off, as chosen
   await page.reload();
   await expect(page.locator('#masterVolume')).toHaveValue('80');
-  await expect(page.locator('#jazzWhen')).toHaveValue('pause');
+  await expect(page.locator('#jazzWhen')).toHaveValue('stop');
 });
 
+const NEEDS = 'Needs its song';
 const SONGS = [
   ["When I Was Your Man", 'Bruno Mars', 'bruno-mars-when-i-was-your-man.mp3'], ['LIMBO', 'keshi', 'keshi-limbo.mp3'],
   ['BIRDS OF A FEATHER', 'Billie Eilish', 'Billie-Eilish-birds-of-a-feather.mp3'], ['Easy On Me', 'Adele', 'Adele-Easy-On-Me.mp3'],
@@ -224,7 +325,7 @@ test('away from this computer a record is silent until its own copy is added, an
     await seated(page);
     await expect(page.locator('#song')).toHaveText(song);
     await expect(page.locator('#artist')).toHaveText(artist);
-    await expect(page.locator('#playerStatus')).toHaveText('No song added yet');
+    await expect(page.locator('#playerStatus')).toHaveText(NEEDS);
     await page.locator('#start').click();
     await expect(page.locator('#addCopy')).toBeFocused();
     await expect(page.locator('#vinyl')).not.toHaveClass(/spinning/);
@@ -232,7 +333,7 @@ test('away from this computer a record is silent until its own copy is added, an
     expect(await status(page)).toBe('missing');
     await page.locator('#back').click();
   }
-  expect(asked.filter(u => /assets\/(audio|music)\//.test(u))).toEqual([]);
+  expect(asked.filter(u => u.includes('/assets/audio/'))).toEqual([]);
 });
 
 test('all twelve songs can be added once from the player, and a record asked to play then starts', async ({ page }) => {
@@ -243,7 +344,7 @@ test('all twelve songs can be added once from the player, and a record asked to 
   const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#addCopy').click()]);
   expect(picker.isMultiple()).toBe(true);
   await picker.setFiles(SONGS.map(([, , file]) => tone(file, 3)));
-  await expect(page.locator('#copyNote')).toHaveText('12 matched.');
+  await expect(page.locator('#copyNote')).toHaveText('12 matched. Every record is ready to play.');
   await expect.poll(() => page.evaluate(() => afterHours.player.audio.currentTime)).toBeGreaterThan(0);   // without pressing play again
   await expect(page.locator('#addCopy')).toHaveText('Change file');
   // Next visit: play pressed before the kept songs have been read still plays, and never says one is missing.
@@ -264,6 +365,33 @@ test('all twelve songs can be added once from the player, and a record asked to 
 const openMusic = async page => { await page.locator('#soundToggle').click(); await page.locator('#myMusic summary').click(); };
 const choices = page => page.evaluate(() => [...document.querySelectorAll('#musicList li')].map(li => [li.querySelector('label').textContent, li.querySelector('select').selectedOptions[0].text]));
 
+test('a first visit can add every song from the shelves, or by dropping their folder', async ({ page }) => {
+  await open(page, HOSTED);
+  await page.getByRole('button', { name: 'Add your songs' }).click();
+  await expect(page.locator('#setupTitle')).toBeFocused();
+  await page.locator('#setupFiles').setInputFiles(SONGS.slice(0, 9).map(([, , file]) => tone(file, .5)));
+  await expect(page.locator('#setupNote')).toHaveText('9 matched. Still to add: Test Of Time, Heartbreak Anniversary, SLOW DANCING IN THE DARK.');
+  await page.locator('#setupDone').click();
+  await expect(page.locator('#setupPanel')).toBeHidden();
+  await expect(page.locator('#addMusic')).toBeHidden();
+  await page.evaluate(([names, bytes]) => {                                  // a folder, as the browser hands it over
+    const file = (name, type) => ({ isFile: true, file: ok => ok(new File([new Uint8Array(bytes)], name, { type })) });
+    let given = false;
+    const inside = [...names.map(n => file(n, 'audio/wav')), file('notes.txt', 'text/plain'), file('bayou-farewell.mp3', 'audio/mpeg')];
+    const folder = { isDirectory: true, createReader: () => ({ readEntries: ok => { ok(given ? [] : inside); given = true; } }) };
+    const send = type => { const e = new Event(type, { bubbles: true, cancelable: true }); e.dataTransfer = { types: ['Files'], items: [{ kind: 'file', webkitGetAsEntry: () => folder }] }; document.body.dispatchEvent(e); };
+    send('dragover');
+    window.showed = getComputedStyle(document.querySelector('.drop-here')).display;
+    send('drop');
+  }, [SONGS.slice(9).map(([, , file]) => file), [...tone('', .5).buffer]]);
+  await expect(page.locator('#setupNote')).toHaveText('3 matched. Every record is ready to play.');
+  expect(await page.evaluate(() => window.showed)).toBe('grid');
+  await expect(page.locator('#musicCount')).toHaveText('12 of 12');
+  await page.reload();
+  await expect(page.locator('#musicCount')).toHaveText('12 of 12');
+  await expect(page.locator('#addMusic')).toBeHidden();
+});
+
 test('My music matches many files at once, and remembers them all', async ({ page }) => {
   const sent = [];
   page.on('request', r => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`.trim()));
@@ -272,7 +400,7 @@ test('My music matches many files at once, and remembers them all', async ({ pag
   await expect(page.locator('#musicCount')).toHaveText('None yet');
   const before = sent.length;
   await page.locator('#musicFiles').setInputFiles([...SONGS.map(([, , file]) => tone(file, .5)), tone('holiday.wav', .5), { name: 'notes.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('not music') }]);
-  await expect(page.locator('#musicNote')).toHaveText("12 matched. 1 needs a record. Choose below. This browser can't play notes.mp3.");
+  await expect(page.locator('#musicNote')).toHaveText("12 matched. 1 needs a record. Choose below. This browser can't play notes.mp3. Every record is ready to play.");
   // Showing the list may load the site's own font for a letter such as Ē.
   expect(sent.slice(before).filter(r => !/^GET (blob:\S+|http:\/\/127\.0\.0\.1:\d+\/assets\/fonts\/[\w-]+\.woff2)$/.test(r))).toEqual([]);
   await expect(page.locator('#musicCount')).toHaveText('12 of 12, 1 to match');
@@ -359,7 +487,7 @@ test('My music: a file can be given a record, moved, freed and removed by hand',
   await expect(first.locator('option', { hasText: 'LIMBO' })).toBeDisabled();       // taken, so nothing is overwritten
   await second.selectOption({ label: 'ocean eyes' });                               // move the matched one
   await expect(second).toBeFocused();
-  await expect(page.locator('#playerStatus')).toHaveText('No song added yet');
+  await expect(page.locator('#playerStatus')).toHaveText(NEEDS);
   await first.selectOption({ label: 'LIMBO' });
   await expect(page.locator('#playerStatus')).toHaveText('Ready to play');
   await expect(page.locator('#sleeveText')).toHaveText('Playing from your file, track 01.wav.');
@@ -405,8 +533,6 @@ test('all the music comes from this site, with no accounts or outside players', 
   await record(page, 0).click();
   await seated(page);
   await page.locator('#start').click();
-  await page.locator('#soundToggle').click();
-  await page.locator('#jazzToggle').click();
   await page.waitForTimeout(500);
   expect(asked.filter(u => !/^(http:\/\/127\.0\.0\.1|blob:|data:)/.test(u))).toEqual([]);
   expect(asked.filter(u => u.includes('/assets/audio/'))).toEqual([]);
@@ -432,7 +558,7 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   expect(sent.filter(r => !/^GET blob:\S+$/.test(r))).toEqual([]);
   await page.locator('#back').click();
   await record(page, 4).click();
-  await expect(page.locator('#playerStatus')).toHaveText('No song added yet');       // only the record it was added to
+  await expect(page.locator('#playerStatus')).toHaveText(NEEDS);       // only the record it was added to
   await page.reload();
   await expect(page.locator('#game')).toHaveClass(/scene-settled/);
   await expect.poll(() => page.evaluate(() => afterHours.library.has('Adele / Easy On Me'))).toBe(true);
@@ -442,11 +568,11 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   await page.locator('#start').click();                                 // still plays after a reload
   await expect.poll(() => status(page)).toBe('playing');
   await page.locator('#removeCopy').click();
-  await expect(page.locator('#playerStatus')).toHaveText('No song added yet');
+  await expect(page.locator('#playerStatus')).toHaveText(NEEDS);
   await expect(page.locator('#removeCopy')).toBeHidden();
   await page.reload();
   await record(page, 3).click();
-  await expect(page.locator('#playerStatus')).toHaveText('No song added yet');
+  await expect(page.locator('#playerStatus')).toHaveText(NEEDS);
   // Reloading fetches the site and looks up covers. Nothing is uploaded, and
   // nothing asked for outside the browser mentions the file.
   const outside = sent.filter(r => !/^GET blob:/.test(r));
@@ -603,10 +729,11 @@ test('record, jazz and room sound are independent, and changing atmosphere stops
   await open(page, FLAT);
   test.skip(!await audible(page), 'No MP3 support in this browser build');
   const now = () => page.evaluate(() => ({ record: afterHours.player.status, jazz: afterHours.jazz.status, room: afterHours.ambience.playing, scene: afterHours.ambience.scene, level: afterHours.ambience.level }));
-  expect(await now()).toMatchObject({ jazz: 'off', room: false, level: 0 });
+  await page.mouse.click(700, 60);
+  await expect.poll(async () => (await now()).jazz).toBe('playing');
+  expect(await now()).toMatchObject({ room: false, level: 0 });
   await page.locator('#soundToggle').click();
   await page.locator('#jazzWhen').selectOption('keep');
-  await page.locator('#jazzToggle').click();
   await page.locator('#ambienceToggle').click();
   await page.locator('#ambienceVolume').fill('40');
   await expect.poll(async () => (await now()).level).toBeCloseTo(0.4, 2);

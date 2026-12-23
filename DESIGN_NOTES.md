@@ -15,7 +15,7 @@ After Hours is an interactive, first-person listening room. Instead of choosing 
 - **The machine tells the truth.** The platter turns and the needle drops only while a song is really playing. The arm moves inwards with the song. If the music can't load, the page says so and the turntable stays still.
 - **Every record is its own song.** The sleeve, the centre label and the music always belong together. Without the song, the turntable stays still and the player says what it needs. Nothing else is played in its place.
 - **Leave without stopping.** Going back to the shelves keeps the music on. Only Stop, or another record, ends it.
-- **No surprises.** Nothing plays until someone presses play. Room sound is off until asked for.
+- **No surprises.** No record plays until someone presses play. Soft jazz comes on with the room, unless it was turned off. Room sound is off until asked for.
 
 ## The room
 
@@ -90,5 +90,5 @@ After Hours is framed as **a little space to escape the noise**: no feed, no lik
 
 - Homepage language: “Some days, you just need a little room to yourself. Pick a record. Stay a while. The world can wait.”
 - The collection and brand use calmer, non-judgmental wording.
-- **Quiet Mode** hides extra UI hints, hover text and pickup prompts while leaving albums and the full player functional. It is reversible and announced with `aria-pressed`.
+- **Quiet Mode** hides extra UI hints, hover text and pickup prompts while leaving albums and the full player functional. The background jazz stays off unless asked for. It is reversible and announced with `aria-pressed`.
 - This is an atmospheric design concept, not a claim to provide therapeutic or mental-health services.
