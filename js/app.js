@@ -114,14 +114,14 @@ const jazz = createJazz(renderSound);
 const library = createLibrary();
 const ambience = createAmbience({ scene: atmosphere, volume: settings.roomVolume, onChange: renderSound });
 
-/* Every record plays its own song and nothing else: the visitor's own copy or,
-   while the site runs on your computer, the file in assets/audio. Without either
+/* Every record plays its own song and nothing else: the visitor's own copy, or the
+   file in assets/audio if it is cleared for the public or this is your computer. Without either
    it stays silent. ?songs=off shows what the public would get. */
 const ON_THIS_COMPUTER = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && params.get('songs') !== 'off';
 function sourceFor(i) {
-  const { song, artist, file } = RECORDS[i], copy = library.get(recordId(RECORDS[i]));
+  const { song, artist, file, cleared } = RECORDS[i], copy = library.get(recordId(RECORDS[i]));
   if (copy) return { kind: 'own', title: song, artist, file: copy.name, url: copy.url };
-  if (ON_THIS_COMPUTER) return { kind: 'project', title: song, artist, file, url: `assets/audio/${encodeURIComponent(file)}` };
+  if (cleared || ON_THIS_COMPUTER) return { kind: cleared ? 'site' : 'project', title: song, artist, file, url: `assets/audio/${encodeURIComponent(file)}` };
   return { kind: 'none', title: song, artist };
 }
 
@@ -188,7 +188,7 @@ async function startRecord() {
     minimised = false;                       // nothing to play, so offer the way to add it
     if (view !== 'deck') goTo('deck', { focus: false }); else render();
     $('addCopy').focus({ preventScroll: true });
-    announce(`${player.source.title} has no song yet. Add songs to play it.`);
+    announce(`${player.source.title} can't be played here yet. You can add your own copy.`);
     return;
   }
   if (player.running) { player.pause(); announce('Paused.'); return; }
@@ -344,7 +344,7 @@ function renderMusic(sort = false) {
 const clockTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const STATUS = {
   loading: 'Loading…', starting: 'Lowering the needle…', ready: 'Ready to play', playing: 'Playing', paused: 'Paused, needle lifted', ended: 'Side finished',
-  error: 'The music stopped loading. Check your connection, then press play.', missing: 'Needs its song',
+  error: 'The music stopped loading. Check your connection, then press play.', missing: "This song can't be played here yet",
 };
 function render() {
   if (!room) return;
@@ -360,7 +360,6 @@ function render() {
   $('player').hidden = !(onDeck && has && !minimised);
   $('now').hidden = !(has && (!onDeck || minimised));
   $('hint').hidden = has || onDeck;
-  $('addMusic').hidden = has || onDeck || ON_THIS_COMPUTER || !library.opened || library.all().length > 0;
   $('shelves').inert = onDeck;
   buttons.forEach((b, i) => { if (i === loaded) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   if (has) {
@@ -377,11 +376,11 @@ function render() {
     $('sleeveText').textContent = {
       own: `Playing from your file, ${file}.`,
       project: 'Playing the project\'s file, on this computer only.',
-      none: library.opened ? 'Choose all twelve files together and each finds its own record. This browser keeps them for next time.' : '',
+      site: '',
+      none: library.opened ? 'If you have it, you can play your own copy. Choosing several files at once works too.' : '',
     }[kind];
-    $('addCopy').textContent = { own: 'Change file', project: 'Add your own copy', none: 'Add songs' }[kind];
+    $('addCopy').textContent = { own: 'Change file', project: 'Add your own copy', site: 'Use your own copy', none: 'Play your own copy' }[kind];
     $('addCopy').hidden = !library.opened;
-    $('addCopy').className = kind === 'none' ? 'text-button' : 'link';
     $('copyFile').multiple = kind === 'none';
     $('removeCopy').hidden = kind !== 'own';
     $('nowOpen').setAttribute('aria-label', `Open the player for ${title}`);
@@ -419,6 +418,9 @@ function reportInset() {
 
 function renderSound() {
   const on = jazz.playing;
+  const focused = document.activeElement === $('jazzOn');
+  $('jazzOn').hidden = !jazz.waiting;
+  if (focused && $('jazzOn').hidden) $('soundToggle').focus();
   $('jazzToggle').textContent = on ? 'Stop' : 'Play';
   $('jazzToggle').setAttribute('aria-pressed', String(on));
   $('jazzTrack').value = settings.jazzTrack;
@@ -449,14 +451,13 @@ function openSound(open, focus = false) {
 }
 
 /* ---------- Adding the twelve songs, once ----------
-   From the shelves, or by dropping the files or their folder anywhere on the page. */
+   Optional. By dropping the files or their folder anywhere on the page. */
 function openSetup(open) {
   const was = !$('setupPanel').hidden;
   if (open) { openSound(false); openRoom(false); }
   $('setupPanel').hidden = !open;
-  $('addMusic').setAttribute('aria-expanded', String(open));
   if (open && !was) $('setupTitle').focus({ preventScroll: true });
-  else if (was && !open && $('setupPanel').contains(document.activeElement)) ($('addMusic').hidden ? $('soundToggle') : $('addMusic')).focus();
+  else if (was && !open && $('setupPanel').contains(document.activeElement)) $('soundToggle').focus();
 }
 const JAZZ_FILES = MUSIC.map(t => t.url.split('/').pop());
 async function setUp(files) {
@@ -541,7 +542,6 @@ $('copyFile').addEventListener('change', e => {
 $('removeCopy').addEventListener('click', removeCopy);
 $('importMusic').addEventListener('click', () => $('musicFiles').click());
 $('musicFiles').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) importMusic(files); });
-$('addMusic').addEventListener('click', () => openSetup($('setupPanel').hidden));
 $('setupChoose').addEventListener('click', () => $('setupFiles').click());
 $('setupFiles').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; setUp(files); });
 $('setupDone').addEventListener('click', () => openSetup(false));
@@ -565,7 +565,7 @@ $('roomPanel').addEventListener('change', e => { if (e.target.name === 'atmosphe
 $('lampSwitch').addEventListener('change', e => setLamp(e.target.checked));
 document.addEventListener('pointerdown', e => {
   if (!e.target.closest('#soundPanel,#soundToggle,.prop')) openSound(false);
-  if (!importing && !e.target.closest('#setupPanel,#addMusic')) openSetup(false);
+  if (!importing && !e.target.closest('#setupPanel')) openSetup(false);
   if (!e.target.closest('#roomPanel,#roomToggle,[data-prop=lamp]')) openRoom(false);
 });
 if (!volumeIsAdjustable) { $('recordLevel').classList.add('fixed-volume'); $('volumeNote').hidden = false; }

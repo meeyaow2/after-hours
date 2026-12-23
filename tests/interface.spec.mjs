@@ -68,7 +68,9 @@ for (const refuse of [true, false]) test(`the jazz comes on softly at the first 
   await expect.poll(async () => (await jazz(page)).on).toBe(false);
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => Boolean(window.letIn))).toBe(!refuse);
+  await expect(page.locator('#jazzOn')).toBeVisible();
   await page.mouse.click(700, 60);                                           // the first press anywhere
+  await expect(page.locator('#jazzOn')).toBeHidden();
   const early = await jazz(page);
   expect(early.level).toBeLessThan(20);                                      // it fades in
   await jazzUp(page);
@@ -302,7 +304,7 @@ test('record and jazz volumes are separate, and jazz yields as chosen', async ({
   await expect(page.locator('#jazzWhen')).toHaveValue('stop');
 });
 
-const NEEDS = 'Needs its song';
+const NEEDS = "This song can't be played here yet";
 const SONGS = [
   ["When I Was Your Man", 'Bruno Mars', 'bruno-mars-when-i-was-your-man.mp3'], ['LIMBO', 'keshi', 'keshi-limbo.mp3'],
   ['BIRDS OF A FEATHER', 'Billie Eilish', 'Billie-Eilish-birds-of-a-feather.mp3'], ['Easy On Me', 'Adele', 'Adele-Easy-On-Me.mp3'],
@@ -350,6 +352,37 @@ test('away from this computer a record is silent until its own copy is added, an
   expect(asked.filter(u => u.includes('/assets/audio/'))).toEqual([]);
 });
 
+test('a record cleared for the public plays its own file for everyone, with nothing to add', async ({ page }) => {
+  const file = 'keshi-limbo.mp3';
+  await page.route('**/js/catalogue.js', async route => {
+    const real = await route.fetch(), body = await real.text();
+    await route.fulfill({ response: real, body: body.replace(`file: "${file}"`, '$&, cleared: true') });
+  });
+  await open(page, HOSTED);
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  await record(page, 1).click();
+  await seated(page);
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('playing');
+  expect(await page.evaluate(() => afterHours.player.audio.src)).toContain(`/assets/audio/${file}`);
+});
+
+test('the button turns the jazz on, and is only there while the browser holds it back', async ({ page }) => {
+  await strict(page, true);
+  await open(page, FLAT);
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  await page.getByRole('button', { name: 'Turn on the jazz' }).focus();
+  await page.keyboard.press('Enter');
+  await jazzUp(page);
+  await expect(page.locator('#jazzOn')).toBeHidden();
+  await expect(page.locator('#soundToggle')).toBeFocused();
+  await page.locator('#jazzToggle').evaluate(b => b.click());                // turned off, so the next visit does not offer it
+  await page.reload();
+  await page.waitForFunction(() => window.afterHours);
+  await page.waitForTimeout(300);
+  await expect(page.locator('#jazzOn')).toBeHidden();
+});
+
 test('all twelve songs can be added once from the player, and a record asked to play then starts', async ({ page }) => {
   await open(page, HOSTED);
   await record(page, 3).click();
@@ -379,19 +412,18 @@ test('all twelve songs can be added once from the player, and a record asked to 
 const openMusic = async page => { await page.locator('#soundToggle').click(); await page.locator('#myMusic summary').click(); };
 const choices = page => page.evaluate(() => [...document.querySelectorAll('#musicList li')].map(li => [li.querySelector('label').textContent, li.querySelector('select').selectedOptions[0].text]));
 
-test('a first visit can add every song from the shelves, or by dropping their folder', async ({ page }) => {
+test('songs can be added by dropping them or their folder, and nothing on the shelves asks for them', async ({ page }) => {
   await open(page, HOSTED);
-  await page.getByRole('button', { name: 'Add your songs' }).click();
-  await expect(page.locator('#setupTitle')).toBeFocused();
+  await expect(page.locator('.dock')).not.toContainText(/add|import/i);
+  await expect(page.locator('#setupPanel')).toBeHidden();
   await page.locator('#setupFiles').setInputFiles(SONGS.slice(0, 9).map(([, , file]) => tone(file, .5)));
   await expect(page.locator('#setupNote')).toHaveText('9 matched. Still to add: Test Of Time, Heartbreak Anniversary, SLOW DANCING IN THE DARK.');
   await page.locator('#setupDone').click();
   await expect(page.locator('#setupPanel')).toBeHidden();
-  await expect(page.locator('#addMusic')).toBeHidden();
   await page.evaluate(([names, bytes]) => {                                  // a folder, as the browser hands it over
     const file = (name, type) => ({ isFile: true, file: ok => ok(new File([new Uint8Array(bytes)], name, { type })) });
     let given = false;
-    const inside = [...names.map(n => file(n, 'audio/wav')), file('notes.txt', 'text/plain'), file('bayou-farewell.mp3', 'audio/mpeg')];
+    const inside = [...names.map(n => file(n, 'audio/wav')), file('notes.txt', 'text/plain'), file('cool-vibes.mp3', 'audio/mpeg')];
     const folder = { isDirectory: true, createReader: () => ({ readEntries: ok => { ok(given ? [] : inside); given = true; } }) };
     const send = type => { const e = new Event(type, { bubbles: true, cancelable: true }); e.dataTransfer = { types: ['Files'], items: [{ kind: 'file', webkitGetAsEntry: () => folder }] }; document.body.dispatchEvent(e); };
     send('dragover');
@@ -403,7 +435,6 @@ test('a first visit can add every song from the shelves, or by dropping their fo
   await expect(page.locator('#musicCount')).toHaveText('12 of 12');
   await page.reload();
   await expect(page.locator('#musicCount')).toHaveText('12 of 12');
-  await expect(page.locator('#addMusic')).toBeHidden();
 });
 
 test('My music matches many files at once, and remembers them all', async ({ page }) => {

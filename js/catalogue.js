@@ -1,7 +1,8 @@
 /* The collection. One entry per record; nothing else in the code repeats it.
-   file      the song, in assets/audio. No licence is on record for these, so they
-             play only while the site runs on your own computer. Anywhere else a
-             record plays the visitor's own copy. See docs/MUSIC.md
+   file      the song, in assets/audio. It plays on your own computer.
+   cleared   true once there is permission to play that recording to the public.
+             The record then plays it for everyone, straight away. None has it yet;
+             without it a record plays the visitor's own copy. See docs/MUSIC.md
    cover     album artwork on Apple's image server, each one checked by eye.
              If one ever fails to load, a search finds a replacement */
 export const RECORDS = [
@@ -79,24 +80,18 @@ export const RECORDS = [
   },
 ];
 
-/* Background jazz, separate from the records and hosted in assets/music: live jazz
-   orchestras of the United States Army and Air Force, playing pieces written by
-   their own members. Public domain. Evidence for each file: docs/CREDITS.md
-   gentle: plays in turn by itself. The livelier two play only when chosen. */
-const PUBLIC_DOMAIN = 'Public domain, work of the United States government';
-const blues = (name, composer, file, page, gentle = false) => ({
-  name, gentle, artist: 'U.S. Army Blues', composer, url: `assets/music/${file}.mp3`, licence: PUBLIC_DOMAIN,
-  source: `https://freemusicarchive.org/music/US_Army_Blues/Live_At_Blues_Alley/0_-_${page}/`,
+/* Background jazz, separate from the records and hosted in assets/music: late-night
+   studio pieces for small groups. The first one is audible from its first second. Licence and sources: docs/CREDITS.md */
+const lounge = (name, file, original) => ({
+  name, artist: 'Kevin MacLeod', url: `assets/music/${file}.mp3`, licence: 'CC BY 4.0',
+  source: `https://incompetech.com/music/royalty-free/mp3-royaltyfree/${encodeURIComponent(original)}.mp3`,
 });
 export const MUSIC = [
-  blues('Bayou Farewell', 'Graham Breedlove', 'bayou-farewell', '07_-_The_US_Army_Blues_-_Bayou_Farewell', true),
-  blues("Kelli's Number", 'Regan Brough', 'kellis-number', '08_-_The_US_Army_Blues_-_Kellis_Number', true),
-  blues('Walk That Dog', 'Regan Brough', 'walk-that-dog', '11_-_The_US_Army_Blues_-_Walk_That_Dog', true),
-  blues('Not On The Bus', 'Matt Niess', 'not-on-the-bus', '04_-_The_US_Army_Blues_-_Not_On_The_Bus'),
-  {
-    name: 'Sheridan Square', artist: 'Airmen of Note', composer: 'Kevin Cerovich', url: 'assets/music/sheridan-square.mp3', licence: PUBLIC_DOMAIN,
-    source: 'https://commons.wikimedia.org/wiki/File:Sheridan_Square_-_Airmen_of_Note_-_United_States_Air_Force_Band.mp3',
-  },
+  lounge('Just As Soon', 'just-as-soon', 'Just As Soon'),
+  lounge('Night on the Docks, trumpet', 'night-on-the-docks-trumpet', 'Night on the Docks - Trumpet'),
+  lounge('Cool Vibes', 'cool-vibes', 'Cool Vibes'),
+  lounge('Night on the Docks, saxophone', 'night-on-the-docks-sax', 'Night on the Docks - Sax'),
+  lounge('Long Stroll', 'long-stroll', 'Long Stroll'),
 ];
 
 /* A name for each record that survives any reordering of the shelves. */

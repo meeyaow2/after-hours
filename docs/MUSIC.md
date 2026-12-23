@@ -7,7 +7,7 @@ Each record plays its own song. Background jazz is separate, with its own contro
 | Where the site runs | What the record plays |
 | --- | --- |
 | On your own computer (`npm start`) | The original file in `assets/audio/` |
-| Anywhere else, including the live site | The visitor's own copy, added on their device. Without one, the turntable stays still and the player says why |
+| Anywhere else, including the live site | The original file, straight away, if the record is marked `cleared: true` in `js/catalogue.js`. No record is yet. Until then, the visitor's own copy; without one, the turntable stays still and the player says why |
 
 - A visitor's own copy always comes first, on your computer too.
 - No other music is ever put in a record's place.
@@ -15,10 +15,16 @@ Each record plays its own song. Background jazz is separate, with its own contro
 - `?songs=off` shows the public behaviour on your own computer.
 - Nothing on the page links or connects to a streaming service.
 
+### Letting everyone hear a song
+
+Once there is permission to play a recording to the public, add `cleared: true` to its record in `js/catalogue.js` and note the permission in [`CREDITS.md`](CREDITS.md). Every visitor then hears the file in `assets/audio/` with nothing to add. The file, cover and record don't change.
+
 ### Adding your own music
 
-- **From the shelves:** until any song has been added, *Add your songs* sits beside the sound and atmosphere buttons. Choose all twelve files, or drop them or their folder anywhere on the page. In a folder, anything that isn't music, and the site's own jazz, is passed over.
-- **In the player:** a record with no song offers *Add songs*. Choose one file for that record, or all twelve together. If play was already pressed, the record starts as soon as its song arrives.
+This is optional, and nothing on the shelves asks for it.
+
+- **Anywhere on the page:** drop the files or their folder. In a folder, anything that isn't music, and the site's own jazz, is passed over.
+- **In the player:** a record that can't play offers *Play your own copy*. Choose one file for that record, or all twelve together. If play was already pressed, the record starts as soon as its song arrives.
 - **In the Sound menu:** *My music* imports many files at once.
 
 *My music* matches each file by its name, then by the title inside an MP3. Files it can't match come first in the list, each with a menu for choosing the record. Any match can be changed the same way. A record that already has a file can't be overwritten; its file has to be moved or removed first.
@@ -32,13 +38,13 @@ Each record plays its own song. Background jazz is separate, with its own contro
 
 ## Background jazz
 
-- It fades in on entering. If the browser blocks that, it starts at the first press or key.
+- It fades in on entering. If the browser blocks that, it starts at the first press or key anywhere, and a small *Turn on the jazz* button sits in the bottom bar until then.
 - It fades out when a record is played, and back in when the record ends, is stopped or is swapped. A paused record keeps the jazz away. The Sound menu can also leave it off afterwards, or keep it going.
 - It doesn't start by itself if it was turned off, if everything was muted, or in Quiet mode. Turning Quiet mode on fades it out. It can still be started by hand there.
 - Its volume is its own, on iPhones too, where it passes through Web Audio because the page can't set a player's volume.
-- *Bayou Farewell*, *Kelli's Number* and *Walk That Dog* take turns. The two livelier pieces play only when chosen. That split comes from measuring how bright and busy each recording is.
+- Five pieces take turns, and any can be chosen.
 
-Five public domain recordings by the U.S. Army Blues and the U.S. Air Force's Airmen of Note, in `assets/music/`. Sources and evidence are in [`CREDITS.md`](CREDITS.md). They are public domain in the United States; other countries may treat them differently. The credit says the bands don't endorse the site.
+They are late-night pieces for small groups by Kevin MacLeod, in `assets/music/`: trumpet or saxophone, piano, vibraphone, bass and soft drums. Sources and licence are in [`CREDITS.md`](CREDITS.md).
 
 ## The twelve songs: three separate questions
 

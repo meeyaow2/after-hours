@@ -20,7 +20,6 @@ Visitors adding their own files need no licence from the site, because the site 
 
 | Requirement | State |
 | --- | --- |
-| Background jazz outside the United States | Public domain in the US. Ask the two bands if you want certainty for other countries |
 | Apple's servers | Covers load from Apple, so Apple sees each visitor's request. This ends if the covers are drawn or hosted with permission |
 | Real devices | Not tested yet: iPhone and Android phones, Safari on a Mac, and a computer with an ordinary graphics card |
 | Listening check | Music and room sound need judging by ear, at normal volume |

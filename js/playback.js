@@ -209,11 +209,8 @@ export function createJazz(onChange) {
     }
   }
   function holdBack() { active = false; blocked = true; attempt++; set('off'); }
-  /* The next of the gentler pieces. The others play only when chosen. */
   function next() {
-    let track = settings.jazzTrack;
-    do track = (track + 1) % MUSIC.length; while (!MUSIC[track].gentle);
-    save({ jazzTrack: track });
+    save({ jazzTrack: (settings.jazzTrack + 1) % MUSIC.length });
     source();
     begin(1200);
   }
@@ -236,14 +233,16 @@ export function createJazz(onChange) {
     get status() { return status; },
     get playing() { return active; },
     get held() { return held; },
+    /* The browser is holding it back until the page is pressed. */
+    get waiting() { return blocked && settings.jazzOn && !settings.quiet && !silent; },
     /* The visitor has come in. */
-    enter() { here = true; sync(); },
+    enter() { here = true; sync(2500); },
     /* Any press or key: the moment a browser that was holding the sound back lets it go. */
     nudge() {
       const first = !pressed;
       pressed = true;
       level.wake?.().catch(() => {});
-      if (blocked) { blocked = false; sync(); } else if (first && active) audio.play().catch(() => {});   // so it may be heard
+      if (blocked) { blocked = false; sync(2500); } else if (first && active) audio.play().catch(() => {});   // so it may be heard
     },
     start() { save({ jazzOn: true }); here = true; held = blocked = false; asked = settings.quiet; if (status === 'error') status = 'off'; if (silent) active = true, begin(1200); else sync(1200); },
     stop() { save({ jazzOn: false }); sync(600); },
