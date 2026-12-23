@@ -131,13 +131,14 @@ function choose(i) {
   marquee(-1);
   openSound(false);
   if (loaded !== i) {
-    if (!room.fetch(i)) return;             // two swaps are still in the air
+    room.fetch(i);                           // puts away the record that is out, if any, first
+    const old = room.returning();
     wantsPlay = false;
     jazz.recordStopped();
     loaded = i;
-    player.load(sourceFor(i));
+    player.load(sourceFor(i), { fade: true });
     $('copyNote').textContent = '';
-    announce(`Taking the ${RECORDS[i].song} sleeve from the shelf.`);
+    announce(old >= 0 ? `Returning ${RECORDS[old].song}, then taking ${RECORDS[i].song}.` : `Taking the ${RECORDS[i].song} sleeve from the shelf.`);
   }
   minimised = settings.quiet;                // quiet mode keeps the player tucked away
   goTo('deck');
@@ -331,7 +332,8 @@ function render() {
     const { title, artist, kind, file } = player.source;
     $('song').textContent = $('nowSong').textContent = title;
     $('artist').textContent = artist;
-    const text = !room.seated() ? (wantsPlay ? 'Plays as soon as it lands' : 'On its way to the turntable')
+    const old = room.returning();
+    const text = !room.seated() ? (wantsPlay ? 'Plays as soon as it lands' : old >= 0 ? `Returning ${RECORDS[old].song} first` : 'On its way to the turntable')
       : status === 'error' && kind === 'own' ? 'This file could not be played.' : STATUS[status] || '';
     $('playerStatus').textContent = text;
     $('nowState').textContent = status === 'error' ? 'Could not load' : text;
@@ -505,7 +507,7 @@ addEventListener('keydown', event => {
 const VEIL = 900;                 // a quick device shows the 3D room straight away
 const shared = {
   host: game, before: $('marquee'), records: RECORDS,
-  onSeated, onLeave: leave,
+  onSeated, onReturned: render, onLeave: leave,
   onDeck: () => { if (loaded >= 0) goTo('deck'); },
   onControl: name => (name === 'stop' ? stopRecord() : startRecord()),
   onResize: () => { if (room?.kind === '3d') { placeButtons(); placeProps(); reportInset(); } },

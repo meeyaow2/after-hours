@@ -63,7 +63,24 @@ test('music carries on at the shelves until stopped or swapped', async ({ page }
   await expect.poll(() => status(page)).toBe('playing');
   await record(page, 7).click();
   await expect(page.locator('#song')).toHaveText('Someone Like You');
-  expect(await page.evaluate(() => afterHours.player.audio.paused)).toBe(true);
+  await expect.poll(() => page.evaluate(() => afterHours.player.audio.paused), { timeout: 3000 }).toBe(true);   // it fades first
+});
+
+test('the flat room changes records one at a time, and the last choice wins', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, FLAT);
+  await record(page, 3).click();
+  await seated(page);
+  const label = await page.locator('#label').getAttribute('style');
+  await page.evaluate(() => { for (const i of [5, 8, 9]) { document.getElementById('back').click(); document.querySelector(`[data-record="${i}"]`).click(); } });
+  await expect(page.locator('#song')).toHaveText('Test Of Time');
+  await expect(page.locator('#playerStatus')).toHaveText('Returning Easy On Me first');
+  expect(await page.locator('#label').getAttribute('style')).toBe(label);          // still the old record's
+  await page.locator('#start').click();                                              // asked for early, so it plays on landing
+  await seated(page);
+  expect(await page.locator('#label').getAttribute('style')).not.toBe(label);
+  expect(await page.evaluate(() => afterHours.loaded)).toBe(9);
+  await expect(page.locator('#playerStatus')).toHaveText(await audible(page) ? 'Playing' : /./);
 });
 
 test('record and jazz volumes are separate, and jazz yields as chosen', async ({ page }) => {

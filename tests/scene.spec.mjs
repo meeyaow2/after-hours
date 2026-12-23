@@ -20,8 +20,7 @@ for (const half of [[0, 1, 2, 3, 4, 5], [6, 7, 8, 9, 10, 11]]) {
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
       await seated(page);
       const r = await page.evaluate(i => {
-        const { flights, discs, sleeves } = afterHours.room.debug;
-        const disc = discs.find(d => d.index === i);
+        const { flights, disc, sleeves } = afterHours.room.debug;
         return { current: flights.current, visible: flights.visibleDiscs(), album: disc.label.map === sleeves[i].material[4].map };
       }, i);
       expect(r).toEqual({ current: i, visible: [i], album: true });
@@ -90,14 +89,14 @@ test('the journey from shelf to platter never jumps, there or back', async ({ pa
   await open(page);
   await takeOverClock(page);
   const worst = await page.evaluate(() => {
-    const { flights, discs, sleeves, advance } = afterHours.room.debug;
+    const { flights, disc: one, sleeves, advance } = afterHours.room.debug;
     const out = [];
     for (const i of [0, 5, 6, 11, 2]) {
       document.querySelector(`[data-record="${i}"]`).click();
       let last = null, before = [0, 0, 0], jump = 0, copies = 0, turnedBack = false;
       for (let k = 0; k < 700; k++) {
         advance(16);
-        const disc = discs.find(d => d.index === i);
+        const disc = one.index === i ? one : null;
         const now = { s: sleeves[i].position.clone(), d: disc?.group.visible ? disc.group.position.clone() : null, q: disc?.group.quaternion.clone() };
         if (last) {
           // A snap is a step unlike the one before it, however fast the record is moving.
@@ -125,22 +124,77 @@ test('the journey from shelf to platter never jumps, there or back', async ({ pa
   }
 });
 
-test('swapping records: the first leaves before the second lands', async ({ page }) => {
+/* Watches a swap frame by frame. Each frame is named for the one thing happening in it. */
+const watchSwap = (page, ms) => page.evaluate(ms => {
+  const { flights, turntable, sleeves, disc, advance } = afterHours.room.debug;
+  const out = { order: [], twoOut: 0, jump: 0, turn: 0, titles: [], status: [], ms: 0 };
+  let last = null;
+  for (let t = 0; t < ms; t += 16) {
+    advance(16);
+    const { spin, yaw, pitch } = turntable.state;
+    const away = sleeves.map((s, i) => i).filter(i => Math.abs(sleeves[i].position.x - sleeves[i].userData.home.x) > .001 || sleeves[i].position.z - sleeves[i].userData.home.z > .17);
+    const now = { spin, yaw, pitch, index: disc.index, p: flights.progress(disc.index), at: disc.group.position.clone(), q: disc.group.quaternion.clone(), shown: disc.group.visible };
+    if (away.length > 1 || (away.length && away[0] !== disc.index)) out.twoOut++;
+    if (last) {
+      const arm = Math.abs(now.yaw - last.yaw) + Math.abs(now.pitch - last.pitch) > .0005, moved = now.index === last.index && now.p !== last.p;
+      const does = [last.spin > 0 && spin < last.spin && 'slows', arm && 'arm', moved && `${now.index} ${now.p < last.p ? 'home' : 'out'}`].filter(Boolean).join(' + ');
+      if (does && out.order.at(-1) !== does) out.order.push(does);
+      if (now.shown && last.shown && now.index === last.index) { out.jump = Math.max(out.jump, now.at.distanceTo(last.at)); out.turn = Math.max(out.turn, now.q.angleTo(last.q)); }
+    }
+    for (const [list, id] of [[out.titles, 'song'], [out.status, 'playerStatus']]) { const text = document.getElementById(id).textContent; if (list.at(-1) !== text) list.push(text); }
+    last = now;
+    if (!out.ms && afterHours.room.seated()) out.ms = t;
+  }
+  return { ...out, current: flights.current, seated: afterHours.room.seated(), visible: flights.visibleDiscs(), home: sleeves.every((s, i) => i === disc.index || s.position.distanceTo(s.userData.home) < .001) };
+}, ms);
+
+test('swapping records happens one step at a time', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page);
   await takeOverClock(page);
-  const r = await page.evaluate(() => {
-    const { flights, advance } = afterHours.room.debug;
-    document.querySelector('[data-record="1"]').click();
-    advance(6000);
-    const first = afterHours.room.seated();
-    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    document.querySelector('[data-record="8"]').click();
-    let clash = false;
-    for (let k = 0; k < 600; k++) { advance(16); if (flights.progress(1) > 0.8 && flights.progress(8) > 0.8) clash = true; }
-    return { first, clash, current: flights.current, seated: afterHours.room.seated(), visible: flights.visibleDiscs() };
-  });
-  expect(r).toEqual({ first: true, clash: false, current: 8, seated: true, visible: [8] });
+  await page.evaluate(() => { document.querySelector('[data-record="3"]').click(); afterHours.room.debug.advance(6000); });
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('playing');
+  await page.evaluate(() => afterHours.room.debug.advance(6000));
+  expect(await page.evaluate(() => afterHours.room.debug.turntable.needleIsDown())).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => document.querySelector('[data-record="9"]').click());
+  const r = await watchSwap(page, 14000);
+  expect(r.order).toEqual(['slows', 'arm', '3 home', '9 out']);
+  expect(r.twoOut).toBe(0);
+  expect(r.jump).toBeLessThan(.12);
+  expect(r.turn).toBeLessThan(.12);
+  expect(r.titles).toEqual(['Test Of Time']);
+  expect(r.status.slice(0, 2)).toEqual(['Returning Easy On Me first', 'On its way to the turntable']);
+  expect(r).toMatchObject({ current: 9, seated: true, visible: [9], home: true });
+  expect(r.ms).toBeLessThan(10_500);
+  await expect.poll(() => status(page)).toBe('ready');
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('playing');
+});
+
+test('choosing quickly never puts two records in the air, and the last choice wins', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page);
+  await takeOverClock(page);
+  const pick = async (i, ms) => {
+    await page.evaluate(i => { dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); document.querySelector(`[data-record="${i}"]`).click(); }, i);
+    const r = await watchSwap(page, ms);
+    expect(r.twoOut, `record ${i}`).toBe(0);
+    expect(r.jump, `record ${i}`).toBeLessThan(.12);
+    expect(r.titles, `record ${i}`).toHaveLength(1);
+    return r;
+  };
+  // Changing your mind on the shelf, in the air, and while the first record is going home.
+  let r;
+  for (const [i, ms] of [[1, 6000], [8, 400], [4, 1500], [10, 100], [2, 2600], [7, 1200], [0, 12000]]) r = await pick(i, ms);
+  expect(r).toMatchObject({ current: 0, seated: true, visible: [0], home: true, titles: ['When I Was Your Man'] });
+  // Going back to the record that is on its way home turns it round.
+  await pick(5, 2500);
+  r = await pick(0, 8000);
+  expect(r.order.at(-1)).toBe('0 out');
+  expect(r.order.some(x => x.startsWith('5'))).toBe(false);
+  expect(r).toMatchObject({ current: 0, seated: true, visible: [0], home: true });
 });
 
 test('the record turns only while music plays, and the arm lifts, swings, then lowers', async ({ page }) => {
@@ -304,7 +358,7 @@ for (const [width, height] of [[390, 844], [768, 1024], [1920, 1080]]) {
     await seated(page);
     await expect(page.locator('#player')).toBeVisible();
     await page.waitForTimeout(500);
-    const deck = await page.evaluate(() => {
+    const measure = () => page.evaluate(() => {
       const { turntable, camera, frame, THREE } = afterHours.room.debug;
       frame(); camera.updateMatrixWorld();
       const xs = [], ys = [];
@@ -314,9 +368,18 @@ for (const [width, height] of [[390, 844], [768, 1024], [1920, 1080]]) {
       }
       return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
     });
+    const check = deck => {
+      expect(deck.left).toBeGreaterThanOrEqual(0);
+      expect(deck.top).toBeGreaterThanOrEqual(0);
+      if (width < 700) expect(deck.bottom).toBeLessThanOrEqual(panel.y); else expect(deck.right).toBeLessThanOrEqual(panel.x);
+    };
     const panel = await page.locator('#player').boundingBox();
-    expect(deck.left).toBeGreaterThanOrEqual(0);
-    expect(deck.top).toBeGreaterThanOrEqual(0);
-    if (width < 700) expect(deck.bottom).toBeLessThanOrEqual(panel.y); else expect(deck.right).toBeLessThanOrEqual(panel.x);
+    check(await measure());
+    // And from the shelves, while one record is put away for another.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await takeOverClock(page);
+    await page.evaluate(() => { document.getElementById('back').click(); afterHours.room.debug.advance(3000); document.querySelector('[data-record="7"]').click(); afterHours.room.debug.advance(1600); });
+    expect(await page.evaluate(() => afterHours.room.returning())).toBe(0);
+    check(await measure());
   });
 }

@@ -482,9 +482,13 @@ export function createTurntable(materials) {
     press(name) { if (keys[name]) keys[name].press = 1; },
     armIsHome: () => Math.abs(state.yaw - REST_YAW) < 0.05,
     needleIsDown: () => state.down,
+    /* Stopped, with the arm back on its rest: a record can be lifted off. */
+    isClear: () => state.spin === 0 && Math.abs(state.yaw - REST_YAW) < 0.003 && state.pitch < RESTING + 0.004,
 
-    /* playing: audio is audibly running. progress: 0 to 1 through the track. */
-    update(dt, { playing, cued, progress, instant }) {
+    /* playing: audio is audibly running. progress: 0 to 1 through the track.
+       leaving: this record is about to be put away, so the platter is braked, and
+       the arm waits in the groove until it stops. */
+    update(dt, { playing, cued, leaving, progress, instant }) {
       const overRecord = playing || cued;
       const targetYaw = overRecord ? yawForRadius(THREE.MathUtils.lerp(LEAD_IN, RUN_OUT, progress)) : REST_YAW;
       const atTarget = Math.abs(state.yaw - targetYaw) < 0.012;
@@ -493,7 +497,8 @@ export function createTurntable(materials) {
       const wantsDown = atTarget && (!overRecord || playing);
       const touching = Math.atan((PIVOT.y - 0.1185 - RECORD_TOP) / ARM_LENGTH) * -1;
       const targetPitch = wantsDown ? (overRecord ? touching : RESTING) : LIFTED;
-      if (instant) {
+      const waiting = leaving && !instant && state.spin > 0 && state.pitch < RESTING && clearOfRest;
+      if (waiting) { /* in the groove */ } else if (instant) {
         state.yaw = targetYaw;
         state.pitch = overRecord && !playing ? LIFTED : overRecord ? touching : RESTING;
       } else {
@@ -508,14 +513,15 @@ export function createTurntable(materials) {
       yaw.rotation.y = state.yaw;
       pitch.rotation.z = state.pitch;
 
-      const up = wantsDown && overRecord ? 0 : 1;
+      const up = waiting || (wantsDown && overRecord) ? 0 : 1;
       state.lift = instant ? up : damp(state.lift, up, 8, dt);
       lever.rotation.x = -0.35 * state.lift;
       lift.position.y = -0.03 * (1 - state.lift);
 
       // 33 1/3 rpm, with the inertia of a heavy platter.
       const speed = playing ? 3.4907 : 0;
-      state.spin = instant ? speed : damp(state.spin, speed, playing ? 2.6 : 1.9, dt);
+      state.spin = instant ? speed : damp(state.spin, speed, playing ? 2.6 : leaving ? 2.4 : 1.9, dt);
+      if (leaving) state.spin = Math.max(0, state.spin - 0.6 * dt);
       if (state.spin < 0.004 && !playing) state.spin = 0;
       platter.rotation.y -= state.spin * dt;
 
