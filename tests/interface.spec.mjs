@@ -66,6 +66,23 @@ test('music carries on at the shelves until stopped or swapped', async ({ page }
   await expect.poll(() => page.evaluate(() => afterHours.player.audio.paused), { timeout: 3000 }).toBe(true);   // it fades first
 });
 
+test('swapping just as a song starts still stops it', async ({ page }) => {
+  await open(page, FLAT);
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  await page.evaluate(() => {                                 // the browser reports the start late, as a busy one can
+    const { audio } = afterHours.player, play = audio.play.bind(audio);
+    audio.play = () => play().then(() => new Promise(done => setTimeout(done, 400)));
+  });
+  await record(page, 2).click();
+  await seated(page);
+  await page.evaluate(() => {
+    afterHours.player.audio.addEventListener('playing', () => { document.getElementById('back').click(); document.querySelector('[data-record="7"]').click(); }, { once: true });
+    document.getElementById('start').click();
+  });
+  await expect(page.locator('#song')).toHaveText('Someone Like You');
+  await expect.poll(() => page.evaluate(() => [afterHours.player.audio.paused, afterHours.player.audio.src.includes('someone-like-you')])).toEqual([true, true]);
+});
+
 test('the flat room changes records one at a time, and the last choice wins', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page, FLAT);

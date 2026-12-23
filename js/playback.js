@@ -71,6 +71,7 @@ export function createRecordPlayer(onChange) {
       if (volumeIsAdjustable) audio.volume = 0;
       try {
         await audio.play();
+        if (change) return false;          // swapped while it was starting; leave it to fade out
         fade(level(), 900);                // up with the needle
         return true;
       } catch (error) {
