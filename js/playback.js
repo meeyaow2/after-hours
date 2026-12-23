@@ -57,12 +57,22 @@ export function createRecordPlayer(onChange) {
     begun = false;
     if (priming) { priming = false; audio.pause(); hush(); }
   }
+  /* Resolves once the song is moving. Safari can play on after a rewind and never settle
+     its own promise, so the song's clock counts as well. */
+  function started() {
+    const mine = attempt, from = audio.currentTime;
+    let timer;
+    const moving = new Promise(done => {
+      timer = setInterval(() => { if (mine !== attempt || (!audio.paused && !audio.seeking && audio.currentTime > from)) done(); }, 40);
+    });
+    return Promise.race([audio.play(), moving]).finally(() => clearInterval(timer));
+  }
   /* Browsers only let a page start sound from a press, and the needle lands seconds
      after one. So the song is started silently at the press and held at its place. */
   async function prime(from) {
     const mine = ++attempt;
     priming = true; held = from; hush(); onChange();
-    try { await audio.play(); } catch (error) {
+    try { await started(); } catch (error) {
       if (mine === attempt) { priming = false; hush(); if (error.name === 'NotAllowedError') set('ready'); }
       return false;
     }
@@ -114,7 +124,7 @@ export function createRecordPlayer(onChange) {
       const mine = attempt;
       if (volumeIsAdjustable) audio.volume = 0;
       try {
-        await audio.play();
+        await started();
         if (change || mine !== attempt) return;   // swapped or stopped while it was starting
         fade(level(), 120);                  // just long enough not to click
       } catch (error) {
@@ -125,9 +135,9 @@ export function createRecordPlayer(onChange) {
     },
     pause() {
       if (!this.running) return;
-      const started = begun || audio.currentTime > 0;
+      const partWay = begun || audio.currentTime > 0;
       cancel(); audio.pause();
-      set(started ? 'paused' : 'ready');
+      set(partWay ? 'paused' : 'ready');
     },
     stop() {
       if (!source?.url || change) return;

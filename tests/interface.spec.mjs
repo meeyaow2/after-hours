@@ -107,6 +107,8 @@ test('a browser that never says playing, and a pause in the first instant, are b
   await page.addInitScript(() => {                             // as Safari's engine can
     const add = HTMLMediaElement.prototype.addEventListener;
     HTMLMediaElement.prototype.addEventListener = function (type, ...rest) { if (type !== 'playing') add.call(this, type, ...rest); };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { play.call(this).catch(() => {}); return new Promise(() => {}); };   // nor confirms it
   });
   await open(page, FLAT);
   test.skip(!await audible(page), 'No MP3 support in this browser build');
@@ -114,6 +116,7 @@ test('a browser that never says playing, and a pause in the first instant, are b
   await seated(page);
   await page.locator('#start').click();
   await expect.poll(() => status(page)).toBe('playing');
+  await expect.poll(() => page.evaluate(() => [afterHours.player.audio.muted, afterHours.player.audio.volume > .5])).toEqual([false, true]);
   await page.locator('#stop').click();
   expect(await status(page)).toBe('ready');
   expect(await page.evaluate(async () => {
