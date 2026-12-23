@@ -56,12 +56,15 @@ const LOOSE = 'loose:';
 export const isLoose = id => id.startsWith(LOOSE);
 export function createLibrary() {
   const copies = new Map();                  // id to { name, url }
+  let opened = false;
   const hold = (id, name, blob) => {
     const old = copies.get(id);
     copies.set(id, { name, url: URL.createObjectURL(blob) });
     if (old) URL.revokeObjectURL(old.url);
   };
   return {
+    /* False until the files kept from last time have been read. */
+    get opened() { return opened; },
     has: id => copies.has(id),
     get: id => copies.get(id),
     all: () => [...copies].map(([id, { name }]) => ({ id, name })),
@@ -74,6 +77,7 @@ export function createLibrary() {
           if (saved && !copies.has(id)) { hold(id, saved.name, new Blob([saved.data], { type: saved.type })); onEach(); }
         }
       } catch { /* private window or blocked storage: files last for this visit */ }
+      opened = true;
     },
     async canPlay(file) {
       const url = URL.createObjectURL(file), ok = await playable(url);

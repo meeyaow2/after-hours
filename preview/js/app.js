@@ -167,6 +167,7 @@ function leave() {
     player.eject();
     announce('Record returned to the shelf.');
   }
+  if (!player.source?.url) wantsPlay = false;
   goTo('shelves', { focus: false });
   buttons[Math.max(0, at)].focus({ preventScroll: true });
 }
@@ -174,7 +175,7 @@ function leave() {
 function onSeated(i) {
   if (i !== loaded) return;
   const { title, artist, url } = player.source;
-  if (wantsPlay) { wantsPlay = false; startRecord(); } else announce(`On the turntable: ${title} by ${artist}.${url ? '' : ' It needs your own copy to play.'}`);
+  if (wantsPlay) { wantsPlay = false; startRecord(); } else announce(`On the turntable: ${title} by ${artist}.${url ? '' : ' It has no song yet.'}`);
   render();
 }
 
@@ -182,11 +183,13 @@ function onSeated(i) {
 async function startRecord() {
   if (loaded < 0) return;
   if (!room.seated()) { wantsPlay = true; render(); return; }
-  if (!player.source.url) {                  // nothing to play, so offer the way to add it
-    minimised = false;
+  if (!player.source.url) {                  // it will play as soon as its song arrives
+    wantsPlay = true;
+    if (!library.opened) { render(); return; }
+    minimised = false;                       // nothing to play, so offer the way to add it
     if (view !== 'deck') goTo('deck', { focus: false }); else render();
     $('addCopy').focus({ preventScroll: true });
-    announce(`${player.source.title} needs your own copy to play.`);
+    announce(`${player.source.title} has no song yet. Add songs to play it.`);
     return;
   }
   if (player.status === 'playing') { player.pause(); announce('Paused.'); return; }
@@ -236,13 +239,13 @@ async function placeFor(file) {
   return i >= 0 && !library.has(recordId(RECORDS[i])) ? recordId(RECORDS[i]) : library.looseId();
 }
 let importing = false;
-async function importMusic(files) {
+async function importMusic(files, note = $('musicNote')) {
   if (importing) return;
   importing = true;
   const refused = [];
   let placed = 0, loose = 0, visit = false;
   for (const [n, file] of files.entries()) {
-    $('musicNote').textContent = `Adding ${n + 1} of ${files.length}…`;
+    note.textContent = `Adding ${n + 1} of ${files.length}…`;
     if (!await library.canPlay(file)) { refused.push(file.name); continue; }
     const id = await placeFor(file);
     if (await library.add(id, file) === 'visit') visit = true;
@@ -251,9 +254,9 @@ async function importMusic(files) {
   }
   importing = false;
   if (placed + loose && !visit) protect();
-  $('musicNote').textContent = [
+  note.textContent = [
     placed && `${placed} matched.`,
-    loose && `${loose} ${loose === 1 ? 'needs' : 'need'} a record. Choose below.`,
+    loose && `${loose} ${loose === 1 ? 'needs' : 'need'} a record. ${note === $('musicNote') ? 'Choose below.' : 'Choose in the Sound menu, under My music.'}`,
     refused.length && `This browser can't play ${refused.slice(0, 3).join(', ')}${refused.length > 3 ? ` and ${refused.length - 3} more` : ''}.`,
     visit && 'This browser won\'t store files, so they last for this visit.',
   ].filter(Boolean).join(' ');
@@ -262,7 +265,13 @@ async function importMusic(files) {
 /* After any change: the record in hand gets its new source, and the list follows.
    Rows keep their place while someone is working through them. */
 function musicChanged(sort = false) {
-  if (loaded >= 0 && sourceFor(loaded).url !== player.source.url) { wantsPlay = false; player.load(sourceFor(loaded)); jazz.recordStopped(); }
+  if (loaded >= 0 && sourceFor(loaded).url !== player.source.url) {
+    const asked = wantsPlay && !player.source.url;   // play was pressed before the song was here
+    wantsPlay = asked;
+    player.load(sourceFor(loaded));
+    jazz.recordStopped();
+    if (asked && room.seated()) { wantsPlay = false; startRecord(); }
+  }
   render();
   renderMusic(sort);
 }
@@ -312,7 +321,7 @@ function renderMusic(sort = false) {
 const clockTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const STATUS = {
   loading: 'Loading…', ready: 'Ready to play', playing: 'Playing', paused: 'Paused, needle lifted', ended: 'Side finished',
-  error: 'The music stopped loading. Check your connection, then press play.', missing: 'Needs your own copy to play',
+  error: 'The music stopped loading. Check your connection, then press play.', missing: 'No song added yet',
 };
 function render() {
   if (!room) return;
@@ -334,6 +343,7 @@ function render() {
     $('artist').textContent = artist;
     const old = room.returning();
     const text = !room.seated() ? (wantsPlay ? 'Plays as soon as it lands' : old >= 0 ? `Returning ${RECORDS[old].song} first` : 'On its way to the turntable')
+      : status === 'missing' && !library.opened ? STATUS.loading
       : status === 'error' && kind === 'own' ? 'This file could not be played.' : STATUS[status] || '';
     $('playerStatus').textContent = text;
     $('nowState').textContent = status === 'error' ? 'Could not load' : text;
@@ -341,9 +351,11 @@ function render() {
     $('sleeveText').textContent = {
       own: `Playing from your file, ${file}.`,
       project: 'Playing the project\'s file, on this computer only.',
-      none: 'Add your own copy, or import several at once from the Sound menu, under My music.',
+      none: library.opened ? 'Add one song, or all twelve together. This browser keeps them for next time.' : '',
     }[kind];
-    $('addCopy').textContent = kind === 'own' ? 'Change file' : 'Add your own copy';
+    $('addCopy').textContent = { own: 'Change file', project: 'Add your own copy', none: 'Add songs' }[kind];
+    $('addCopy').hidden = !library.opened;
+    $('copyFile').multiple = kind === 'none';
     $('removeCopy').hidden = kind !== 'own';
     $('nowOpen').setAttribute('aria-label', `Open the player for ${title}`);
     for (const id of ['start', 'nowStart']) {
@@ -459,7 +471,11 @@ $('localSeek').addEventListener('pointerdown', () => { seeking = true; });
 addEventListener('pointerup', () => { seeking = false; });
 $('localSeek').addEventListener('input', e => { player.seek(e.target.value / 1000); room.refresh(); });
 $('addCopy').addEventListener('click', () => $('copyFile').click());
-$('copyFile').addEventListener('change', e => { const [file] = e.target.files; e.target.value = ''; if (file && loaded >= 0) addCopy(file); });
+$('copyFile').addEventListener('change', e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length > 1) importMusic(files, $('copyNote')); else if (files.length && loaded >= 0) addCopy(files[0]);
+});
 $('removeCopy').addEventListener('click', removeCopy);
 $('importMusic').addEventListener('click', () => $('musicFiles').click());
 $('musicFiles').addEventListener('change', e => { const files = [...e.target.files]; e.target.value = ''; if (files.length) importMusic(files); });
@@ -562,6 +578,9 @@ async function open() {
   library.open(() => {
     if (loaded >= 0 && !['missing', 'loading', 'ready'].includes(player.status)) renderMusic(true);
     else musicChanged(true);
+  }).then(() => {
+    render();
+    if (wantsPlay && room.seated() && !player.source?.url) startRecord();
   });
   if (params.get('covers') !== 'own') loadCovers(RECORDS, setCover);
   if (!flat) {
