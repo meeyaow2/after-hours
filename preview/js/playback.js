@@ -8,11 +8,11 @@ export const volumeIsAdjustable = (() => {
   return probe.volume === 0.5;
 })();
 
-function fader(audio) {
+function fader(audio, adjustable = volumeIsAdjustable) {
   let timer = 0;
   return (to, ms, done) => {
     clearInterval(timer);
-    if (!volumeIsAdjustable || !ms) { audio.volume = to; done?.(); return; }
+    if (!adjustable || !ms) { audio.volume = to; done?.(); return; }
     const from = audio.volume, start = performance.now();
     timer = setInterval(() => {
       const t = Math.min(1, (performance.now() - start) / ms);
@@ -20,6 +20,17 @@ function fader(audio) {
       if (t === 1) { clearInterval(timer); done?.(); }
     }, 30);
   };
+}
+
+/* Resolves once the song is moving. Safari can play on after a rewind and never settle
+   its own promise, so the song's clock counts as well. */
+function started(audio, stale) {
+  const from = audio.currentTime;
+  let timer;
+  const moving = new Promise(done => {
+    timer = setInterval(() => { if (stale() || (!audio.paused && !audio.seeking && audio.currentTime > from)) done(); }, 40);
+  });
+  return Promise.race([audio.play(), moving]).finally(() => clearInterval(timer));
 }
 
 /* ---------- The record on the platter ----------
@@ -57,22 +68,12 @@ export function createRecordPlayer(onChange) {
     begun = false;
     if (priming) { priming = false; audio.pause(); hush(); }
   }
-  /* Resolves once the song is moving. Safari can play on after a rewind and never settle
-     its own promise, so the song's clock counts as well. */
-  function started() {
-    const mine = attempt, from = audio.currentTime;
-    let timer;
-    const moving = new Promise(done => {
-      timer = setInterval(() => { if (mine !== attempt || (!audio.paused && !audio.seeking && audio.currentTime > from)) done(); }, 40);
-    });
-    return Promise.race([audio.play(), moving]).finally(() => clearInterval(timer));
-  }
   /* Browsers only let a page start sound from a press, and the needle lands seconds
      after one. So the song is started silently at the press and held at its place. */
   async function prime(from) {
     const mine = ++attempt;
     priming = true; held = from; hush(); onChange();
-    try { await started(); } catch (error) {
+    try { await started(audio, () => mine !== attempt); } catch (error) {
       if (mine === attempt) { priming = false; hush(); if (error.name === 'NotAllowedError') set('ready'); }
       return false;
     }
@@ -124,7 +125,7 @@ export function createRecordPlayer(onChange) {
       const mine = attempt;
       if (volumeIsAdjustable) audio.volume = 0;
       try {
-        await started();
+        await started(audio, () => mine !== attempt);
         if (change || mine !== attempt) return;   // swapped or stopped while it was starting
         fade(level(), 120);                  // just long enough not to click
       } catch (error) {
@@ -138,6 +139,7 @@ export function createRecordPlayer(onChange) {
       const partWay = begun || audio.currentTime > 0;
       cancel(); audio.pause();
       set(partWay ? 'paused' : 'ready');
+      onChange();                            // the status may be the same, but it no longer runs
     },
     stop() {
       if (!source?.url || change) return;
@@ -168,48 +170,107 @@ export function createRecordPlayer(onChange) {
 }
 
 /* ---------- Background jazz ----------
-   Independent of the record. Starts only when asked. */
+   Comes on softly with the room, makes way for a record and returns after it.
+   It keeps still if it was turned off, if everything is muted, or in Quiet mode
+   unless it is asked for there. Where the browser wants a press first, the page
+   passes on the next one: see nudge(). */
+const LEAVE = 2000, RETURN = 4000;            // gone by the time the needle is down
 export function createJazz(onChange) {
   const audio = new Audio();
   audio.preload = 'none';
-  const fade = fader(audio);
-  let wanted = false, failed = 0, heldByRecord = false, status = 'off';   // off | loading | playing | error
+  const level = volumeIsAdjustable ? audio : throughGain(audio), fade = fader(level, true);
+  let active = false, held = false, asked = false, silent = false, blocked = false, pressed = false, here = false;
+  let failed = 0, attempt = 0, status = 'off';   // off | loading | playing | error
   const set = next => { status = next; onChange(); };
+  const source = () => { audio.src = (MUSIC[settings.jazzTrack] ?? MUSIC[0]).url; };
 
-  function source() { audio.src = (MUSIC[settings.jazzTrack] ?? MUSIC[0]).url; }
-  async function start(ms = 1200) {
-    wanted = true; heldByRecord = false;
+  /* Brings what is heard in line with what is wanted. */
+  function sync(ms = RETURN) {
+    const want = here && settings.jazzOn && !held && status !== 'error' && (!settings.quiet || asked) && (!silent || active);
+    if (want === active) { onChange(); return; }
+    active = want;
+    if (want) begin(ms);
+    else { attempt++; fade(0, ms, () => audio.pause()); set('off'); }
+  }
+  async function begin(ms) {
+    const mine = ++attempt, before = pressed;
     if (!audio.getAttribute('src')) source();
-    if (volumeIsAdjustable) audio.volume = 0;
+    if (audio.paused) fade(0, 0);
     set('loading');
-    try { await audio.play(); fade(settings.jazzVolume, ms); } catch (error) {
-      if (error.name === 'NotAllowedError') { wanted = false; set('off'); }
+    try {
+      const ready = level.wake?.();          // in the same breath as play(), while the press still counts
+      await Promise.all([started(audio, () => mine !== attempt), ready]);
+      if (mine === attempt) fade(settings.jazzVolume, ms);
+    } catch (error) {
+      if (mine !== attempt || error.name !== 'NotAllowedError') return;
+      holdBack();
+      audio.pause();
+      if (pressed && !before) { blocked = false; sync(); }   // the press came while it was deciding
     }
   }
-  function next() { save({ jazzTrack: (settings.jazzTrack + 1) % MUSIC.length }); source(); start(0); }
-
-  audio.addEventListener('playing', () => { failed = 0; set('playing'); });
-  audio.addEventListener('pause', () => { if (!audio.ended && status !== 'error') set('off'); });
-  audio.addEventListener('ended', next);
+  function holdBack() { active = false; blocked = true; attempt++; set('off'); }
+  /* The next of the gentler pieces. The others play only when chosen. */
+  function next() {
+    let track = settings.jazzTrack;
+    do track = (track + 1) % MUSIC.length; while (!MUSIC[track].gentle);
+    save({ jazzTrack: track });
+    source();
+    begin(1200);
+  }
+  const moving = () => { if (active && !audio.paused && status !== 'playing') { failed = 0; set('playing'); } };
+  audio.addEventListener('playing', moving);
+  audio.addEventListener('timeupdate', moving);
+  audio.addEventListener('pause', () => {
+    if (!active || !audio.paused || audio.ended) return;
+    // Safari and Firefox let a silent start through, then pause it as it becomes audible.
+    if (!pressed) { holdBack(); return; }
+    active = false; attempt++; set('off');
+  });
+  audio.addEventListener('ended', () => { if (active) next(); });
   audio.addEventListener('error', () => {
-    if (!wanted) return;
-    if (++failed < MUSIC.length) next(); else { wanted = false; failed = 0; set('error'); }
+    if (!active) return;
+    if (++failed < MUSIC.length) next(); else { active = false; failed = 0; attempt++; set('error'); }
   });
   return {
-    audio,
+    audio, level,
     get status() { return status; },
-    get playing() { return status === 'playing' || status === 'loading'; },
-    start,
-    silence(value) { audio.muted = value; },
-    stop() { wanted = heldByRecord = false; audio.pause(); set('off'); },
-    choose(track) { save({ jazzTrack: track }); const on = this.playing; source(); if (on) start(300); else onChange(); },
-    setVolume(value) { save({ jazzVolume: value }); if (this.playing) fade(value, 0); onChange(); },
-    recordStarted() {
-      if (!this.playing || settings.whenRecordPlays === 'keep') return;
-      wanted = false;
-      heldByRecord = settings.whenRecordPlays === 'pause';
-      fade(0, heldByRecord ? 250 : 3500, () => audio.pause());
+    get playing() { return active; },
+    get held() { return held; },
+    /* The visitor has come in. */
+    enter() { here = true; sync(); },
+    /* Any press or key: the moment a browser that was holding the sound back lets it go. */
+    nudge() {
+      const first = !pressed;
+      pressed = true;
+      level.wake?.().catch(() => {});
+      if (blocked) { blocked = false; sync(); } else if (first && active) audio.play().catch(() => {});   // so it may be heard
     },
-    recordStopped() { if (heldByRecord) start(1500); },
+    start() { save({ jazzOn: true }); here = true; held = blocked = false; asked = settings.quiet; if (status === 'error') status = 'off'; if (silent) active = true, begin(1200); else sync(1200); },
+    stop() { save({ jazzOn: false }); sync(600); },
+    choose(track) { save({ jazzTrack: track }); source(); if (active) begin(300); else onChange(); },
+    setVolume(value) { save({ jazzVolume: value }); if (active) fade(value, 0); onChange(); },
+    silence(value) { silent = value; audio.muted = value; sync(); },
+    quietChanged() { asked = false; sync(LEAVE); },
+    recordStarted() { if (settings.whenRecordPlays !== 'keep') { held = true; sync(LEAVE); } },
+    recordStopped() { if (held && settings.whenRecordPlays !== 'stop') { held = false; sync(); } },
+  };
+}
+/* iPhones ignore a page's volume, so there the jazz goes through a gain of its own.
+   Only the jazz: the record keeps playing plainly, even with the screen locked. */
+function throughGain(audio) {
+  let ctx = null, gain = null, value = 0;
+  return {
+    get volume() { return value; },
+    set volume(v) { value = v; if (gain) gain.gain.value = v; },
+    async wake() {
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        gain = ctx.createGain(); gain.gain.value = value;
+        ctx.createMediaElementSource(audio).connect(gain).connect(ctx.destination);
+      }
+      if (ctx.state === 'running') return;
+      await Promise.race([ctx.resume(), new Promise(done => setTimeout(done, 400))]);
+      if (ctx.state !== 'running') throw new DOMException('Waiting for a press', 'NotAllowedError');
+    },
   };
 }

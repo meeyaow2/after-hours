@@ -81,16 +81,17 @@ export const RECORDS = [
 
 /* Background jazz, separate from the records and hosted in assets/music: live jazz
    orchestras of the United States Army and Air Force, playing pieces written by
-   their own members. Public domain. Evidence for each file: docs/CREDITS.md */
+   their own members. Public domain. Evidence for each file: docs/CREDITS.md
+   gentle: plays in turn by itself. The livelier two play only when chosen. */
 const PUBLIC_DOMAIN = 'Public domain, work of the United States government';
-const blues = (name, composer, file, page) => ({
-  name, artist: 'U.S. Army Blues', composer, url: `assets/music/${file}.mp3`, licence: PUBLIC_DOMAIN,
+const blues = (name, composer, file, page, gentle = false) => ({
+  name, gentle, artist: 'U.S. Army Blues', composer, url: `assets/music/${file}.mp3`, licence: PUBLIC_DOMAIN,
   source: `https://freemusicarchive.org/music/US_Army_Blues/Live_At_Blues_Alley/0_-_${page}/`,
 });
 export const MUSIC = [
-  blues('Bayou Farewell', 'Graham Breedlove', 'bayou-farewell', '07_-_The_US_Army_Blues_-_Bayou_Farewell'),
-  blues("Kelli's Number", 'Regan Brough', 'kellis-number', '08_-_The_US_Army_Blues_-_Kellis_Number'),
-  blues('Walk That Dog', 'Regan Brough', 'walk-that-dog', '11_-_The_US_Army_Blues_-_Walk_That_Dog'),
+  blues('Bayou Farewell', 'Graham Breedlove', 'bayou-farewell', '07_-_The_US_Army_Blues_-_Bayou_Farewell', true),
+  blues("Kelli's Number", 'Regan Brough', 'kellis-number', '08_-_The_US_Army_Blues_-_Kellis_Number', true),
+  blues('Walk That Dog', 'Regan Brough', 'walk-that-dog', '11_-_The_US_Army_Blues_-_Walk_That_Dog', true),
   blues('Not On The Bus', 'Matt Niess', 'not-on-the-bus', '04_-_The_US_Army_Blues_-_Not_On_The_Bus'),
   {
     name: 'Sheridan Square', artist: 'Airmen of Note', composer: 'Kevin Cerovich', url: 'assets/music/sheridan-square.mp3', licence: PUBLIC_DOMAIN,

@@ -103,6 +103,7 @@
       <button class="icon" id="nowStart" type="button" aria-label="Play"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="i-play" d="M6 4l10 6-10 6z"/><path class="i-pause" d="M6 4h3v12H6zM11 4h3v12h-3z"/></svg></button>
       <button class="icon" id="nowStop" type="button" aria-label="Stop"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5h10v10H5z"/></svg></button>
     </div>
+    <button class="dock-button add-music" id="addMusic" type="button" aria-expanded="false" aria-controls="setupPanel" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg><b>Add your songs</b></button>
     <p class="hint" id="hint">Pick a record to take it from the shelf</p>
   </div>
 
@@ -125,8 +126,8 @@
       <label class="field">Track <select id="jazzTrack"></select></label>
       <label class="field">When a record plays
         <select id="jazzWhen">
-          <option value="fade">Fade the jazz out</option>
-          <option value="pause">Pause it, then bring it back</option>
+          <option value="fade">Fade it out, then back in</option>
+          <option value="stop">Fade it out and leave it off</option>
           <option value="keep">Keep it going</option>
         </select>
       </label>
@@ -148,9 +149,22 @@
       <p class="note" id="musicNote" role="status"></p>
       <ul class="music-list" id="musicList"></ul>
     </details>
-    <p class="note" id="volumeNote" hidden>This device sets record and jazz volume with its own buttons.</p>
+    <p class="note" id="volumeNote" hidden>This device sets the record volume with its own buttons.</p>
     <p class="note">Background jazz: <a href="https://freemusicarchive.org/music/US_Army_Blues/Live_At_Blues_Alley" target="_blank" rel="noopener">U.S. Army Blues</a> and the U.S. Air Force's <a href="https://commons.wikimedia.org/wiki/Category:The_Airmen_of_Note" target="_blank" rel="noopener">Airmen of Note</a>. Public domain recordings, used without their endorsement.</p>
   </section>
+
+  <section class="sound setup" id="setupPanel" aria-label="Add your songs" hidden>
+    <h2 id="setupTitle" tabindex="-1">Add your twelve songs</h2>
+    <p>Choose all twelve files together, or drop their folder anywhere on this page. Each song finds its own record.</p>
+    <p class="note">You only do this once in this browser. The files stay on this device and are never uploaded.</p>
+    <p class="setup-note" id="setupNote" role="status"></p>
+    <div class="setup-actions">
+      <button class="text-button" id="setupChoose" type="button">Choose songs</button>
+      <button class="link" id="setupDone" type="button">Close</button>
+    </div>
+    <input id="setupFiles" type="file" accept="audio/*,.mp3,.m4a,.aac,.flac,.ogg,.opus,.wav" aria-label="Your twelve songs" tabindex="-1" multiple hidden>
+  </section>
+  <p class="drop-here" aria-hidden="true">Drop your songs anywhere</p>
 
   <p class="sr-only" id="live" role="status" aria-live="polite"></p>
   <div class="veil" id="startupVeil"><span>after hours.</span><small>Preparing your quiet space…</small></div>

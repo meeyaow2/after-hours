@@ -50,6 +50,23 @@ export async function titleInside(file) {
   return '';
 }
 
+/* The music in whatever was dropped on the page, folders included. In a folder,
+   anything that isn't music is passed over. */
+export async function musicDropped(data) {
+  const entries = [...data.items].filter(i => i.kind === 'file').map(i => i.webkitGetAsEntry?.() ?? i.getAsFile()).filter(Boolean);
+  const files = [], read = (entry, how) => new Promise((ok, no) => entry[how](ok, no));
+  async function take(entry, inside) {
+    if (entry instanceof File) files.push(entry);
+    else if (entry.isFile) { const file = await read(entry, 'file'); if (!inside || file.type.startsWith('audio/')) files.push(file); }
+    else {
+      const reader = entry.createReader();
+      for (let some; (some = await read(reader, 'readEntries')).length;) for (const e of some) await take(e, true);
+    }
+  }
+  for (const entry of entries) await take(entry, false).catch(() => {});
+  return files;
+}
+
 /* Files are held under the id of the record they play on. Those with no record
    yet are 'loose', and are kept too, so they can be given one later. */
 const LOOSE = 'loose:';
