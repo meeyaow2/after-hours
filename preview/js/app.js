@@ -192,7 +192,7 @@ async function startRecord() {
     announce(`${player.source.title} has no song yet. Add songs to play it.`);
     return;
   }
-  if (player.status === 'playing') { player.pause(); announce('Paused.'); return; }
+  if (player.running) { player.pause(); announce('Paused.'); return; }
   if (await player.play()) { jazz.recordStarted(); announce(`Playing ${player.source.title} by ${player.source.artist}.`); }
 }
 function stopRecord() {
@@ -201,9 +201,29 @@ function stopRecord() {
   announce('Stopped. The needle is up.');
   render();
 }
+/* After the song: the record turns quietly for a moment, then the arm goes home. */
+const RUNOUT = 1800;
+let ending = '', endTimer = 0;               // '' | runout | ending
+function followEnding() {
+  if (player.status !== 'ended') { ending = ''; clearTimeout(endTimer); return; }
+  if (ending) return;
+  ending = 'runout';
+  endTimer = setTimeout(() => { ending = 'ending'; render(); }, RUNOUT);
+}
+/* The room says when the needle lands. A hidden tab draws nothing, and a very slow
+   device could take an age, so the music never waits on the picture for long. */
+let needleTimer = 0;
+function followNeedle() {
+  const due = player.status === 'starting';
+  if (due && document.hidden) player.begin();
+  else if (due && !needleTimer) needleTimer = setTimeout(() => { needleTimer = 0; player.begin(); }, 12_000);
+  else if (!due) { clearTimeout(needleTimer); needleTimer = 0; }
+}
+document.addEventListener('visibilitychange', followNeedle);
+
 let wasSounding = false;
 function followJazz() {
-  const sounding = ['playing', 'loading', 'paused'].includes(player.status);
+  const sounding = ['starting', 'playing', 'loading', 'paused'].includes(player.status) || ending === 'runout';
   if (wasSounding && !sounding) jazz.recordStopped();
   wasSounding = sounding;
 }
@@ -320,15 +340,17 @@ function renderMusic(sort = false) {
 /* ---------- Drawing the interface ---------- */
 const clockTime = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const STATUS = {
-  loading: 'Loading…', ready: 'Ready to play', playing: 'Playing', paused: 'Paused, needle lifted', ended: 'Side finished',
+  loading: 'Loading…', starting: 'Lowering the needle…', ready: 'Ready to play', playing: 'Playing', paused: 'Paused, needle lifted', ended: 'Side finished',
   error: 'The music stopped loading. Check your connection, then press play.', missing: 'No song added yet',
 };
 function render() {
   if (!room) return;
   const onDeck = view === 'deck', has = loaded >= 0, record = RECORDS[loaded];
-  const status = player.status, active = status === 'playing';
+  const status = player.status, active = player.running;
+  followEnding();
+  followNeedle();
   followJazz();
-  room.setMotor(!has || !room.seated() ? 'stopped' : active ? 'playing' : status === 'paused' ? 'paused' : 'stopped');
+  room.setMotor(!has || !room.seated() ? 'stopped' : status === 'starting' || status === 'paused' ? status : status === 'playing' || player.buffering ? 'playing' : ending || 'stopped');
   game.classList.toggle('is-playing', active);
   game.classList.toggle('playing-view', onDeck);
 
@@ -374,13 +396,13 @@ function render() {
   reportInset();
 }
 function progress() {
-  const { position, duration } = player;
+  const { duration } = player, position = dragged === null ? player.position : duration * dragged / 1000;
   $('elapsed').textContent = clockTime(position);
   $('duration').textContent = clockTime(duration);
-  if (document.activeElement !== $('localSeek') || !seeking) $('localSeek').value = duration ? Math.round(position / duration * 1000) : 0;
+  if (dragged === null && !seeking) $('localSeek').value = duration ? Math.round(position / duration * 1000) : 0;
   $('localSeek').setAttribute('aria-valuetext', `${clockTime(position)} of ${clockTime(duration)}`);
 }
-let seeking = false;
+let seeking = false, dragged = null;
 
 /* Tell the scene how much room the player takes, so nothing sits behind it. */
 function reportInset() {
@@ -460,16 +482,19 @@ function silence(on) {
 }
 
 /* ---------- Controls ---------- */
-$('start').addEventListener('click', () => { room.press(player.status === 'playing' ? 'stop' : 'start'); startRecord(); });
-$('nowStart').addEventListener('click', startRecord);
+$('start').addEventListener('click', () => { room.press(player.running ? 'stop' : 'start'); startRecord(); });
+$('nowStart').addEventListener('click', () => startRecord());
 $('stop').addEventListener('click', () => { room.press('stop'); stopRecord(); });
 $('nowStop').addEventListener('click', stopRecord);
 $('back').addEventListener('click', leave);
 $('nowOpen').addEventListener('click', () => { minimised = false; goTo('deck'); $('song').focus({ preventScroll: true }); });
 $('minimise').addEventListener('click', () => { minimised = true; render(); $('nowOpen').focus(); });
+/* Dragging shows the time; the needle moves once, when the slider is let go. */
 $('localSeek').addEventListener('pointerdown', () => { seeking = true; });
-addEventListener('pointerup', () => { seeking = false; });
-$('localSeek').addEventListener('input', e => { player.seek(e.target.value / 1000); room.refresh(); });
+for (const end of ['pointerup', 'pointercancel']) addEventListener(end, () => { seeking = false; });
+const seekTo = value => { dragged = null; player.seek(value / 1000); room.refresh(); };
+$('localSeek').addEventListener('input', e => { if (seeking) { dragged = Number(e.target.value); progress(); } else seekTo(e.target.value); });
+$('localSeek').addEventListener('change', () => { if (dragged !== null) seekTo(dragged); });
 $('addCopy').addEventListener('click', () => $('copyFile').click());
 $('copyFile').addEventListener('change', e => {
   const files = [...e.target.files];
@@ -524,6 +549,7 @@ const VEIL = 900;                 // a quick device shows the 3D room straight a
 const shared = {
   host: game, before: $('marquee'), records: RECORDS,
   onSeated, onReturned: render, onLeave: leave,
+  onNeedle: () => player.begin(),
   onDeck: () => { if (loaded >= 0) goTo('deck'); },
   onControl: name => (name === 'stop' ? stopRecord() : startRecord()),
   onResize: () => { if (room?.kind === '3d') { placeButtons(); placeProps(); reportInset(); } },

@@ -284,7 +284,7 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
 
   /* ---------- Loop ---------- */
   const clock = new THREE.Clock();
-  let lastYaw = 0, lastPitch = 0;
+  let lastYaw = 0, lastPitch = 0, arriving = false;
   const STILL = 0, TURNING = 1, MOVING = 2;  // nothing, only the turntable, or the room
   function step(dt, instant = reduced.matches) {
     let moving = STILL;
@@ -306,8 +306,8 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     }
     if (flights.update(dt, { platterClear: turntable.isClear(), instant, setLabel })) mark();
 
-    const playing = motor === 'playing', cued = motor === 'paused';
-    if (turntable.update(dt, { playing, cued, leaving: flights.leaving(), progress: on.getProgress?.() ?? 0, instant })) moving ||= TURNING;
+    if (turntable.update(dt, { motor, leaving: flights.leaving(), progress: on.getProgress?.() ?? 0, instant })) moving ||= TURNING;
+    if (motor === 'starting' && turntable.needleIsSettled()) on.onNeedle?.();
     // A turning record casts the same shadow, so only moving parts redraw it.
     if (Math.abs(turntable.state.yaw - lastYaw) + Math.abs(turntable.state.pitch - lastPitch) > .0015) {
       lastYaw = turntable.state.yaw; lastPitch = turntable.state.pitch; shadowsMoved();
@@ -509,6 +509,7 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
       flights.fetch(i, setLabel);
       step(0, true);
       restoring = false;
+      arriving = true;
       invalidate();
     },
     fetch: i => { focused = hover = -1; invalidate(); flights.fetch(i, setLabel); },
@@ -517,7 +518,14 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     returning: () => flights.returning(),
     setView(next) { view = next; invalidate(); },
     setInset(next) { if (next.right === insetGoal.right && next.bottom === insetGoal.bottom) return; insetGoal = next; invalidate(); },
-    setMotor(value) { if (value === motor) return; motor = value; invalidate(); },
+    setMotor(value) {
+      // The music never stopped, so the needle is already down.
+      if (arriving && value === 'playing') turntable.update(0, { motor: value, progress: on.getProgress?.() ?? 0, instant: true });
+      arriving = false;
+      if (value === motor) return;
+      motor = value;
+      invalidate();
+    },
     setHover(i) { hover = i; invalidate(); },
     setFocus(i) { focused = i; invalidate(); },
     press(name) { turntable.press(name); invalidate(); },

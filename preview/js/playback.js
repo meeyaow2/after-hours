@@ -23,36 +23,78 @@ function fader(audio) {
 }
 
 /* ---------- The record on the platter ----------
-   status: empty | missing | loading | ready | playing | paused | ended | error
+   status: empty | missing | loading | ready | starting | playing | paused | ended | error
+   starting: play was pressed, or the song was moved, and the needle is on its way.
+   The room calls begin() as the needle touches the record, and only then is there music.
    source: { kind, title, artist, url }. Without a url there is nothing to play. */
 export function createRecordPlayer(onChange) {
   const audio = new Audio();
-  audio.preload = 'metadata';
+  audio.preload = 'auto';
   const fade = fader(audio);
   let source = null, status = 'empty', muted = false, silent = false;
   let change = null;                         // swaps the source once the last song has faded
+  let begun = false;                         // the needle is in the groove
+  let priming = false, primed = false, held = 0, stuckAt = 0, attempt = 0;
   const level = () => (muted ? 0 : settings.recordVolume);
   const set = next => { if (status !== next) { status = next; onChange(); } };
+  const hush = () => { audio.muted = muted || silent || priming; };
+  const rewind = (to = 0) => { try { audio.currentTime = to; } catch { /* not loaded yet */ } };
 
-  audio.addEventListener('playing', () => { if (!change) set('playing'); });
-  audio.addEventListener('waiting', () => { if (!change && status === 'playing') set('loading'); });
-  audio.addEventListener('pause', () => { if (!change && !audio.ended && (status === 'playing' || status === 'loading')) set('paused'); });
-  audio.addEventListener('ended', () => { if (!change) set('ended'); });
-  audio.addEventListener('loadedmetadata', () => { if (status === 'loading') set(audio.paused ? 'ready' : 'loading'); onChange(); });
+  audio.addEventListener('playing', () => { if (!change && begun) set('playing'); });
+  audio.addEventListener('waiting', () => { if (!change && status === 'playing') { stuckAt = audio.currentTime; set('loading'); } });
+  // Safari can leave out 'playing' after a hold. A song that is moving is playing.
+  audio.addEventListener('timeupdate', () => { if (!change && begun && !audio.paused && audio.currentTime > stuckAt) set('playing'); });
+  // Events can arrive late, so each is checked against what the song is doing now.
+  audio.addEventListener('pause', () => { if (!change && begun && audio.paused && !audio.ended && (status === 'playing' || status === 'loading')) { begun = false; set('paused'); } });
+  audio.addEventListener('ended', () => { if (!change && begun && audio.ended) { begun = false; set('ended'); } });
+  audio.addEventListener('loadedmetadata', () => { if (status === 'loading' && !begun && !priming) set('ready'); onChange(); });
   audio.addEventListener('durationchange', onChange);
-  audio.addEventListener('error', () => { if (!change && source && audio.getAttribute('src')) set('error'); });
+  audio.addEventListener('error', () => { if (!change && source && audio.getAttribute('src')) { cancel(); set('error'); } });
 
-  function rewind() { try { audio.currentTime = 0; } catch { /* not loaded yet */ } }
+  /* Whatever was about to happen no longer will. */
+  function cancel() {
+    attempt++;
+    begun = false;
+    if (priming) { priming = false; audio.pause(); hush(); }
+  }
+  /* Resolves once the song is moving. Safari can play on after a rewind and never settle
+     its own promise, so the song's clock counts as well. */
+  function started() {
+    const mine = attempt, from = audio.currentTime;
+    let timer;
+    const moving = new Promise(done => {
+      timer = setInterval(() => { if (mine !== attempt || (!audio.paused && !audio.seeking && audio.currentTime > from)) done(); }, 40);
+    });
+    return Promise.race([audio.play(), moving]).finally(() => clearInterval(timer));
+  }
+  /* Browsers only let a page start sound from a press, and the needle lands seconds
+     after one. So the song is started silently at the press and held at its place. */
+  async function prime(from) {
+    const mine = ++attempt;
+    priming = true; held = from; hush(); onChange();
+    try { await started(); } catch (error) {
+      if (mine === attempt) { priming = false; hush(); if (error.name === 'NotAllowedError') set('ready'); }
+      return false;
+    }
+    if (mine !== attempt) return false;
+    audio.pause(); rewind(from);
+    priming = false; primed = true; hush();
+    return true;
+  }
   return {
     audio,
     get source() { return source; },
     get status() { return status; },
     get muted() { return muted; },
-    get position() { return change ? 0 : audio.currentTime || 0; },
+    /* Playing, or on the way to it: the next press of play means pause. */
+    get running() { return status === 'playing' || status === 'starting' || priming || begun; },
+    get buffering() { return status === 'loading' && begun; },
+    get position() { return change ? 0 : priming ? held : audio.currentTime || 0; },
     get duration() { return !change && Number.isFinite(audio.duration) ? audio.duration : 0; },
     /* fade: let the song that is playing die away first, as its record slows. */
     load(next, { fade: gently = false } = {}) {
-      const sounding = change || !audio.paused;
+      const sounding = change || (!audio.paused && !priming);
+      cancel();
       source = next;
       status = next.url ? 'loading' : 'missing';
       change = () => {
@@ -64,38 +106,64 @@ export function createRecordPlayer(onChange) {
       };
       if (gently && sounding) { fade(0, 700, () => change?.()); onChange(); } else change();
     },
+    /* Resolves to true once the song is ready and waiting for the needle. */
     async play() {
       if (!source?.url) return false;
       change?.();
-      if (status === 'error') audio.load();
+      const from = status === 'ended' ? 0 : audio.currentTime || 0;
+      if (status === 'error') { status = 'loading'; audio.load(); onChange(); }
+      if (status === 'ended') rewind();
+      if ((!primed || audio.readyState < 3) && !await prime(from)) return false;
+      set('starting');
+      return true;
+    },
+    /* The needle has touched the record. */
+    async begin() {
+      if (status !== 'starting' || begun) return;
+      begun = true; stuckAt = audio.currentTime;
+      const mine = attempt;
       if (volumeIsAdjustable) audio.volume = 0;
       try {
-        await audio.play();
-        if (change) return false;          // swapped while it was starting; leave it to fade out
-        fade(level(), 900);                // up with the needle
-        return true;
+        await started();
+        if (change || mine !== attempt) return;   // swapped or stopped while it was starting
+        fade(level(), 120);                  // just long enough not to click
       } catch (error) {
+        if (mine !== attempt) return;
+        begun = false;
         if (error.name === 'NotAllowedError') set('ready');
-        return false;
       }
     },
-    pause() { audio.pause(); },
+    pause() {
+      if (!this.running) return;
+      const partWay = begun || audio.currentTime > 0;
+      cancel(); audio.pause();
+      set(partWay ? 'paused' : 'ready');
+    },
     stop() {
       if (!source?.url || change) return;
-      audio.pause(); rewind();
+      cancel(); audio.pause(); rewind();
       set(audio.readyState ? 'ready' : 'loading');
     },
     eject() {
+      cancel();
       change = null;
       fade(audio.volume, 0);
       audio.pause(); source = null;
       audio.removeAttribute('src'); audio.load();
       set('empty');
     },
-    seek(fraction) { if (this.duration) audio.currentTime = this.duration * fraction; },
-    setVolume(value) { change?.(); save({ recordVolume: value }); muted = false; audio.muted = silent; fade(value, 0); onChange(); },
-    silence(value) { silent = value; audio.muted = silent || muted; },
-    toggleMute() { change?.(); muted = !muted; audio.muted = muted || silent; fade(level(), 0); onChange(); },
+    /* While it plays, the needle has to lift and come down again in the new place. */
+    seek(fraction) {
+      if (!this.duration || priming) return;
+      const on = this.running;
+      cancel(); audio.pause();
+      rewind(this.duration * Math.min(fraction, .9995));
+      if (on) status = 'starting'; else if (status === 'ended') status = 'paused';
+      onChange();
+    },
+    setVolume(value) { change?.(); save({ recordVolume: value }); muted = false; hush(); fade(value, 0); onChange(); },
+    silence(value) { silent = value; hush(); },
+    toggleMute() { change?.(); muted = !muted; hush(); fade(level(), 0); onChange(); },
   };
 }
 
