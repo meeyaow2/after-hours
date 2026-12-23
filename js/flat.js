@@ -1,5 +1,5 @@
 /* The room without WebGL. Same interface as the 3D scene, drawn in CSS. */
-export function createFlatRoom({ onSeated, onReturned, onArm, onNeedle }) {
+export function createFlatRoom({ onSeated, onReturned, onNeedle }) {
   const disc = document.getElementById('vinyl');
   const label = document.getElementById('label');
   const arm = document.getElementById('tonearm');
@@ -61,12 +61,11 @@ export function createFlatRoom({ onSeated, onReturned, onArm, onNeedle }) {
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches, was = motor;
       motor = state;
       clearTimeout(needle);
-      const isDown = () => arm.classList.contains('down');
-      const raise = over => { if (isDown()) onArm('lift'); arm.classList.remove('down'); arm.classList.toggle('cued', over); };
+      const raise = over => { arm.classList.remove('down'); arm.classList.toggle('cued', over); };
       if (state === 'starting') {
         const near = arm.matches('.down, .cued');
         raise(true);
-        needle = setTimeout(() => { arm.classList.replace('cued', 'down'); onArm('touch'); onNeedle(); }, still ? 0 : near ? 900 : 1500);
+        needle = setTimeout(() => { arm.classList.replace('cued', 'down'); onNeedle(); }, still ? 0 : near ? 900 : 1500);
       } else if (state === 'playing') arm.className = 'flat-arm down';
       else if (state !== 'runout') raise(state === 'paused');
       if (state === 'ending') needle = setTimeout(turn, still ? 0 : 1000, false);   // the arm first, then the platter

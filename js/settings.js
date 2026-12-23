@@ -6,7 +6,6 @@ const defaults = {
   recordVolume: 0.65, jazzVolume: 0.35, roomVolume: 0.6, jazzTrack: 0,
   lamps: {},                             // lamp on or off, where changed by hand
   whenRecordPlays: 'fade',               // keep | fade | pause
-  deckSounds: true,                      // key clicks, needle and arm
 };
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* private mode */ }

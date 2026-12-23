@@ -103,42 +103,6 @@ test('the flat room changes records one at a time, and the last choice wins', as
   await expect(page.locator('#playerStatus')).toHaveText(await audible(page) ? 'Playing' : /./);
 });
 
-test('turntable sounds have their own switch, follow the record volume and are remembered', async ({ page }) => {
-  await open(page, FLAT);
-  test.skip(!await audible(page), 'No MP3 support in this browser build');
-  const listen = () => page.evaluate(() => {
-    const { deckSounds } = afterHours, play = deckSounds.play.bind(deckSounds);
-    window.heard = [];
-    deckSounds.play = name => { const heard = play(name); window.heard.push(heard ? name : `no ${name}`); return heard; };
-  });
-  const heard = () => page.evaluate(() => window.heard.splice(0));
-  await listen();
-  await record(page, 2).click();
-  await seated(page);
-  await page.locator('#start').click();
-  await expect.poll(() => status(page)).toBe('playing');
-  await page.locator('#start').click();
-  await expect.poll(() => status(page)).toBe('paused');
-  await expect.poll(() => page.evaluate(() => window.heard.length)).toBe(4);
-  expect((await heard()).sort()).toEqual(['click', 'click', 'lift', 'touch']);
-  await page.locator('#muteVolume').click();
-  await page.locator('#start').click();
-  await expect.poll(() => status(page)).toBe('playing');
-  expect((await heard()).sort()).toEqual(['no click', 'no touch']);
-  await page.locator('#muteVolume').click();
-  await page.locator('#soundToggle').click();
-  await expect(page.getByRole('switch', { name: 'Turntable sounds' })).toBeChecked();
-  await page.getByRole('switch', { name: 'Turntable sounds' }).click();
-  expect(await status(page)).toBe('playing');                                // the music carries on
-  await page.keyboard.press('Escape');
-  await page.locator('#stop').click();
-  await expect.poll(() => status(page)).toBe('ready');
-  expect((await heard()).every(x => x.startsWith('no '))).toBe(true);
-  await page.reload();
-  await page.waitForFunction(() => window.afterHours);
-  await expect(page.locator('#deckSounds')).not.toBeChecked();
-});
-
 test('a browser that never says playing, and a pause in the first instant, are both understood', async ({ page }) => {
   await page.addInitScript(() => {                             // as Safari's engine can
     const add = HTMLMediaElement.prototype.addEventListener;

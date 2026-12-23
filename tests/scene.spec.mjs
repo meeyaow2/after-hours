@@ -239,20 +239,14 @@ const watchNeedle = (page, ms) => page.evaluate(async ms => {
     const now = `${sounding ? 'music' : 'silent'}, needle ${state.down ? 'down' : 'up'}, arm ${armIsHome() ? 'home' : 'out'}, ${spin}`;
     if (seen.at(-1) !== now) seen.push(now);
   }
-  return { seen, early, late, heard: window.heard.splice(0) };
+  return { seen, early, late };
 }, ms);
-const listen = page => page.evaluate(() => {
-  const { deckSounds } = afterHours, play = deckSounds.play.bind(deckSounds);
-  window.heard = [];
-  deckSounds.play = name => { const heard = play(name); if (heard) window.heard.push(name); return heard; };
-});
 const slide = (page, to) => page.evaluate(to => { const s = document.getElementById('localSeek'); s.value = to; s.dispatchEvent(new Event('input')); }, to);
 
 test('music waits for the needle: playing, pausing, seeking, stopping and the end of a side', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page);
   await takeOverClock(page);
-  await listen(page);
   await page.evaluate(() => { document.querySelector('[data-record="3"]').click(); afterHours.room.debug.advance(6000); });
   const [music, hover] = ['music, needle down, arm out, full speed', 'silent, needle up, arm out, full speed'];
 
@@ -263,12 +257,10 @@ test('music waits for the needle: playing, pausing, seeking, stopping and the en
   expect(r.seen).toContain('silent, needle up, arm home, part speed');            // the platter gathers speed first
   expect(r.early).toBe(0);
   expect(r.late).toBeLessThan(8);
-  expect(r.heard).toEqual(['click', 'touch']);
 
   await page.locator('#start').click();
   r = await watchNeedle(page, 5000);
   expect(r.seen.at(-1)).toBe('silent, needle up, arm out, still');
-  expect(r.heard).toEqual(['click', 'lift']);
   const at = await page.evaluate(() => afterHours.player.position);
   expect(at).toBeGreaterThan(0);
 
@@ -283,15 +275,12 @@ test('music waits for the needle: playing, pausing, seeking, stopping and the en
   expect(r.seen.at(-2)).toBe(hover);
   expect(r.seen.at(-1)).toBe(music);
   expect(r.early).toBe(0);
-  expect(r.heard).toEqual(['lift', 'touch']);
   expect(await page.evaluate(() => afterHours.player.position / afterHours.player.duration)).toBeCloseTo(.7, 1);
 
   await slide(page, 998);
   await expect.poll(() => page.evaluate(() => { afterHours.room.debug.advance(100); return afterHours.player.status; })).toBe('ended');
-  await page.evaluate(() => { window.heard.length = 0; });
   r = await watchNeedle(page, 8000);
   expect(r.seen).toEqual(['silent, needle down, arm out, full speed', hover, 'silent, needle up, arm home, full speed', 'silent, needle up, arm home, part speed', 'silent, needle up, arm home, still']);
-  expect(r.heard).toEqual(['lift']);
 
   await page.locator('#start').click();
   await watchNeedle(page, 2600);
@@ -299,14 +288,12 @@ test('music waits for the needle: playing, pausing, seeking, stopping and the en
   await page.locator('#stop').click();
   r = await watchNeedle(page, 5000);
   expect(r.seen.at(-1)).toBe('silent, needle up, arm home, still');
-  expect(r.heard.slice(-2)).toEqual(['click', 'lift']);
 });
 
 test('changing your mind while the needle is on its way never leaves music behind', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page);
   await takeOverClock(page);
-  await listen(page);
   await page.evaluate(() => { document.querySelector('[data-record="3"]').click(); afterHours.room.debug.advance(6000); });
   for (const id of ['start', 'stop']) {                                    // press play, then cancel it either way
     await page.locator('#start').click();

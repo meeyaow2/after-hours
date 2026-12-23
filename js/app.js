@@ -5,7 +5,6 @@ import { createFlatRoom } from './flat.js';
 import { stillFits, sleeveSpots } from './still.js';
 import { loadCovers } from './covers.js';
 import { createAmbience } from './ambience.js';
-import { createDeckSounds } from './deck-sounds.js';
 import { createLibrary, isLoose, titleInside } from './library.js';
 import { ATMOSPHERES, DEFAULT_ATMOSPHERE } from './scene/atmospheres.js';
 
@@ -113,7 +112,6 @@ function setCover(i, url) {
 const player = createRecordPlayer(progressOnly => (progressOnly === true ? progress() : render()));
 const jazz = createJazz(renderSound);
 const library = createLibrary();
-const deckSounds = createDeckSounds({ isMuted: () => player.muted });
 const ambience = createAmbience({ scene: atmosphere, volume: settings.roomVolume, onChange: renderSound });
 
 /* Every record plays its own song and nothing else: the visitor's own copy or,
@@ -177,14 +175,13 @@ function leave() {
 function onSeated(i) {
   if (i !== loaded) return;
   const { title, artist, url } = player.source;
-  if (wantsPlay) { wantsPlay = false; startRecord({ pressed: false }); } else announce(`On the turntable: ${title} by ${artist}.${url ? '' : ' It has no song yet.'}`);
+  if (wantsPlay) { wantsPlay = false; startRecord(); } else announce(`On the turntable: ${title} by ${artist}.${url ? '' : ' It has no song yet.'}`);
   render();
 }
 
 /* ---------- Transport ---------- */
-async function startRecord({ pressed = true } = {}) {
+async function startRecord() {
   if (loaded < 0) return;
-  if (pressed) press();
   if (!room.seated()) { wantsPlay = true; render(); return; }
   if (!player.source.url) {                  // it will play as soon as its song arrives
     wantsPlay = true;
@@ -199,15 +196,11 @@ async function startRecord({ pressed = true } = {}) {
   if (await player.play()) { jazz.recordStarted(); announce(`Playing ${player.source.title} by ${player.source.artist}.`); }
 }
 function stopRecord() {
-  press();
   wantsPlay = false;
   player.stop();
   announce('Stopped. The needle is up.');
   render();
 }
-/* A key or button pressed: its click, and leave for the sounds that follow. */
-async function press() { await deckSounds.wake(); deckSounds.play('click'); }
-
 /* After the song: the record turns quietly for a moment, then the arm goes home. */
 const RUNOUT = 1800;
 let ending = '', endTimer = 0;               // '' | runout | ending
@@ -297,7 +290,7 @@ function musicChanged(sort = false) {
     wantsPlay = asked;
     player.load(sourceFor(loaded));
     jazz.recordStopped();
-    if (asked && room.seated()) { wantsPlay = false; startRecord({ pressed: false }); }
+    if (asked && room.seated()) { wantsPlay = false; startRecord(); }
   }
   render();
   renderMusic(sort);
@@ -483,7 +476,7 @@ function setLamp(on) {
   announce(`Lamp ${on ? 'on' : 'off'}.`);
 }
 function silence(on) {
-  for (const channel of [player, jazz, ambience, deckSounds]) channel.silence(on);
+  for (const channel of [player, jazz, ambience]) channel.silence(on);
   $('muteAll').setAttribute('aria-pressed', String(on));
   $('soundToggle').classList.toggle('is-muted', on);
 }
@@ -522,8 +515,6 @@ $('jazzVolume').addEventListener('input', e => jazz.setVolume(e.target.value / 1
 $('jazzWhen').addEventListener('change', e => save({ whenRecordPlays: e.target.value }));
 $('soundToggle').addEventListener('click', () => openSound($('soundPanel').hidden));
 $('muteAll').addEventListener('click', () => silence($('muteAll').getAttribute('aria-pressed') !== 'true'));
-$('deckSounds').checked = deckSounds.on;
-$('deckSounds').addEventListener('change', async e => { deckSounds.on = e.target.checked; if (deckSounds.on) press(); });
 $('mixRecord').addEventListener('input', e => player.setVolume(e.target.value / 100));
 $('ambienceToggle').addEventListener('click', () => (ambience.playing ? ambience.stop() : ambience.start()));
 $('ambienceVolume').addEventListener('input', e => { save({ roomVolume: e.target.value / 100 }); ambience.setVolume(settings.roomVolume); });
@@ -558,7 +549,7 @@ const VEIL = 900;                 // a quick device shows the 3D room straight a
 const shared = {
   host: game, before: $('marquee'), records: RECORDS,
   onSeated, onReturned: render, onLeave: leave,
-  onArm: kind => deckSounds.play(kind), onNeedle: () => player.begin(),
+  onNeedle: () => player.begin(),
   onDeck: () => { if (loaded >= 0) goTo('deck'); },
   onControl: name => (name === 'stop' ? stopRecord() : startRecord()),
   onResize: () => { if (room?.kind === '3d') { placeButtons(); placeProps(); reportInset(); } },
@@ -596,7 +587,7 @@ async function open() {
   renderRoom();
   renderSound();
   marquee(-1);
-  window.afterHours = { get room() { return room; }, player, jazz, ambience, deckSounds, library, get atmosphere() { return atmosphere; }, get loaded() { return loaded; } };
+  window.afterHours = { get room() { return room; }, player, jazz, ambience, library, get atmosphere() { return atmosphere; }, get loaded() { return loaded; } };
   const showStill = () => {
     if (room.kind === '3d') return;
     document.documentElement.classList.toggle('waiting', stillFits(innerWidth, innerHeight));
@@ -615,7 +606,7 @@ async function open() {
     else musicChanged(true);
   }).then(() => {
     render();
-    if (wantsPlay && room.seated() && !player.source?.url) startRecord({ pressed: false });
+    if (wantsPlay && room.seated() && !player.source?.url) startRecord();
   });
   if (params.get('covers') !== 'own') loadCovers(RECORDS, setCover);
   if (!flat) {
