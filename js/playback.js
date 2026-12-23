@@ -34,14 +34,16 @@ export function createRecordPlayer(onChange) {
   let source = null, status = 'empty', muted = false, silent = false;
   let change = null;                         // swaps the source once the last song has faded
   let begun = false;                         // the needle is in the groove
-  let priming = false, primed = false, held = 0, attempt = 0;
+  let priming = false, primed = false, held = 0, stuckAt = 0, attempt = 0;
   const level = () => (muted ? 0 : settings.recordVolume);
   const set = next => { if (status !== next) { status = next; onChange(); } };
   const hush = () => { audio.muted = muted || silent || priming; };
   const rewind = (to = 0) => { try { audio.currentTime = to; } catch { /* not loaded yet */ } };
 
   audio.addEventListener('playing', () => { if (!change && begun) set('playing'); });
-  audio.addEventListener('waiting', () => { if (!change && status === 'playing') set('loading'); });
+  audio.addEventListener('waiting', () => { if (!change && status === 'playing') { stuckAt = audio.currentTime; set('loading'); } });
+  // Safari can leave out 'playing' after a hold. A song that is moving is playing.
+  audio.addEventListener('timeupdate', () => { if (!change && begun && !audio.paused && audio.currentTime > stuckAt) set('playing'); });
   audio.addEventListener('pause', () => { if (!change && begun && !audio.ended && (status === 'playing' || status === 'loading')) { begun = false; set('paused'); } });
   audio.addEventListener('ended', () => { if (!change && begun) { begun = false; set('ended'); } });
   audio.addEventListener('loadedmetadata', () => { if (status === 'loading' && !begun && !priming) set('ready'); onChange(); });
@@ -107,7 +109,7 @@ export function createRecordPlayer(onChange) {
     /* The needle has touched the record. */
     async begin() {
       if (status !== 'starting' || begun) return;
-      begun = true;
+      begun = true; stuckAt = audio.currentTime;
       const mine = attempt;
       if (volumeIsAdjustable) audio.volume = 0;
       try {
@@ -122,8 +124,9 @@ export function createRecordPlayer(onChange) {
     },
     pause() {
       if (!this.running) return;
+      const started = begun || audio.currentTime > 0;
       cancel(); audio.pause();
-      set(audio.currentTime > 0 ? 'paused' : 'ready');
+      set(started ? 'paused' : 'ready');
     },
     stop() {
       if (!source?.url || change) return;

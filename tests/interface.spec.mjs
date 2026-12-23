@@ -139,6 +139,28 @@ test('turntable sounds have their own switch, follow the record volume and are r
   await expect(page.locator('#deckSounds')).not.toBeChecked();
 });
 
+test('a browser that never says playing, and a pause in the first instant, are both understood', async ({ page }) => {
+  await page.addInitScript(() => {                             // as Safari's engine can
+    const add = HTMLMediaElement.prototype.addEventListener;
+    HTMLMediaElement.prototype.addEventListener = function (type, ...rest) { if (type !== 'playing') add.call(this, type, ...rest); };
+  });
+  await open(page, FLAT);
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  await record(page, 2).click();
+  await seated(page);
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('playing');
+  await page.locator('#stop').click();
+  expect(await status(page)).toBe('ready');
+  expect(await page.evaluate(async () => {
+    const { player } = afterHours;
+    await player.play();
+    player.begin();
+    player.pause();
+    return player.status;
+  })).toBe('paused');
+});
+
 test('the flat turntable waits for its needle too, and moving through a song lifts it', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await open(page, FLAT);
