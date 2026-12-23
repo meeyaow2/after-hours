@@ -63,18 +63,18 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     covers[i] = front.map;
     return mesh;
   });
-  const discs = [0, 1, 2].map(() => {
-    const disc = createDisc(materials);
-    scene.add(disc.group);
-    return disc;
-  });
+  const disc = createDisc(materials);        // only one record is ever out of its sleeve
+  scene.add(disc.group);
   const setLabel = (disc, i) => { disc.label.map = covers[i]; };   // the album's own artwork
   const seat = SEAT.clone().add(DECK_POSITION);
-  const flights = createChoreography({ sleeves, discs, seat, turn: SLEEVE_TURN, onSeated: i => { if (!restoring) on.onSeated?.(i); } });
+  const flights = createChoreography({
+    sleeves, disc, seat, turn: SLEEVE_TURN, platterAngle: () => turntable.platter.rotation.y,
+    onSeated: i => { if (!restoring) on.onSeated?.(i); }, onReturned: i => on.onReturned?.(i),
+  });
 
   /* ---------- State ---------- */
   let motor = 'stopped', hover = -1, focused = -1, view = 'shelves', blend = 0, dirty = 3;
-  let inset = { right: 0, bottom: 0 }, seatedSpin = 0, restoring = false;
+  let inset = { right: 0, bottom: 0 }, insetGoal = inset, seatedSpin = 0, restoring = false;
   /* Three lights cast shadows. Each map is redrawn only when something in it has
      moved, and one at a time while things are moving. */
   const casters = [room.lights.fill, room.lights.key, room.lights.sun];
@@ -190,7 +190,8 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     // With height to spare, a phone shows the deck low, just above the player.
     const spare = Math.max(0, freeH - 1.18 * size.h / (Math.tan(THREE.MathUtils.degToRad(deckFov / 2)) * distance));
     const drop = size.w < 700 ? spare * 0.34 : 0;
-    base.x = inset.right / 2 * t; base.y = (inset.bottom / 2 - drop) * t;
+    // The room moves over as the player opens, so the shelves stay in view too.
+    base.x = inset.right / 2; base.y = inset.bottom * (.5 + .07 * (1 - t)) - drop * t;
     camera.setViewOffset(size.w, size.h, base.x, base.y, size.w, size.h);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
@@ -205,7 +206,7 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
     return ray.intersectObjects(targets, true);
   }
   const deckHit = event => {
-    const hit = pick(event, [turntable.root, ...discs.filter(d => d.group.visible).map(d => d.group)])[0];
+    const hit = pick(event, [turntable.root, ...(disc.group.visible ? [disc.group] : [])])[0];
     if (!hit) return null;
     for (let o = hit.object; o; o = o.parent) {
       if (o.userData.action) return o.userData.action;
@@ -231,8 +232,8 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
 
   /* Screen rectangle of each sleeve in its shelf, for the real buttons on top. */
   function sleeveRects() {
-    const saved = blend;
-    blend = 0; frame(); camera.updateMatrixWorld();
+    const saved = [blend, inset];
+    blend = 0; inset = { right: 0, bottom: 0 }; frame(); camera.updateMatrixWorld();
     const [w, h] = SLEEVE_SIZE, corner = new THREE.Vector3();
     const rects = sleeves.map(s => {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -243,7 +244,7 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
       }
       return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     });
-    blend = saved; frame();
+    [blend, inset] = saved; frame();
     return rects;
   }
 
@@ -262,8 +263,8 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
 
   /* The same for the lamp, speakers and cup. Null when out of frame. */
   function propRects() {
-    const saved = blend;
-    blend = 0; frame(); camera.updateMatrixWorld();
+    const saved = [blend, inset];
+    blend = 0; inset = { right: 0, bottom: 0 }; frame(); camera.updateMatrixWorld();
     const corner = new THREE.Vector3();
     const measure = object => {
       if (!object) return null;
@@ -277,7 +278,7 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
       return x0 < 0 || x1 > size.w ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     };
     const rects = { lamp: measure(room.lamp.root), left: measure(room.speakers[0]), right: measure(room.speakers[1]), cup: measure(room.cup && room.cup.root.children[0]) };
-    blend = saved; frame();
+    [blend, inset] = saved; frame();
     return rects;
   }
 
@@ -303,19 +304,17 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
       paint(light);
       moving = MOVING;
     }
-    if (flights.update(dt, { armClear: turntable.armIsHome(), instant })) mark();
+    if (flights.update(dt, { platterClear: turntable.isClear(), instant, setLabel })) mark();
 
     const playing = motor === 'playing', cued = motor === 'paused';
-    if (turntable.update(dt, { playing, cued, progress: on.getProgress?.() ?? 0, instant })) moving ||= TURNING;
+    if (turntable.update(dt, { playing, cued, leaving: flights.leaving(), progress: on.getProgress?.() ?? 0, instant })) moving ||= TURNING;
     // A turning record casts the same shadow, so only moving parts redraw it.
     if (Math.abs(turntable.state.yaw - lastYaw) + Math.abs(turntable.state.pitch - lastPitch) > .0015) {
       lastYaw = turntable.state.yaw; lastPitch = turntable.state.pitch; shadowsMoved();
     }
-    for (const disc of discs) if (disc.index >= 0 && flights.progress(disc.index) === 1) {
-      if (seatedSpin !== turntable.platter.rotation.y) {
-        disc.group.rotation.set(0, turntable.platter.rotation.y, 0);
-        seatedSpin = turntable.platter.rotation.y;
-      }
+    if (disc.index >= 0 && flights.progress(disc.index) === 1 && seatedSpin !== turntable.platter.rotation.y) {
+      disc.group.rotation.set(0, turntable.platter.rotation.y, 0);
+      seatedSpin = turntable.platter.rotation.y;
     }
 
     // The highlighted record eases forward on its shelf.
@@ -328,6 +327,13 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
       s.scale.setScalar(instant ? scale : THREE.MathUtils.damp(s.scale.x, scale, 10, dt));
       mark();
     });
+
+    if (inset !== insetGoal) {
+      const { right, bottom } = insetGoal, ease = (from, to) => THREE.MathUtils.damp(from, to, 4.5, dt);
+      const next = { right: ease(inset.right, right), bottom: ease(inset.bottom, bottom) };
+      inset = instant || Math.abs(next.right - right) + Math.abs(next.bottom - bottom) < .5 ? insetGoal : next;
+      moving = MOVING;
+    }
 
     const follow = view === 'deck' && (flights.current < 0 || flights.progress(flights.current) > TURN_TO_DECK) ? 1 : 0;
     if (blend !== follow) {
@@ -492,7 +498,7 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
         texture.anisotropy = maxAnisotropy;
         covers[i]?.dispose();
         covers[i] = sleeves[i].material[4].map = texture;
-        for (const d of discs) if (d.index === i) setLabel(d, i);
+        if (disc.index === i) setLabel(disc, i);
         invalidate();
         done();
       }, undefined, done);
@@ -505,17 +511,18 @@ export async function createScene({ host, before, records, atmosphere, lampOn, c
       restoring = false;
       invalidate();
     },
-    fetch: i => { focused = hover = -1; invalidate(); return flights.fetch(i, setLabel); },
+    fetch: i => { focused = hover = -1; invalidate(); flights.fetch(i, setLabel); },
     putBack: () => { flights.putBack(); invalidate(); },
     seated: () => flights.seated(),
+    returning: () => flights.returning(),
     setView(next) { view = next; invalidate(); },
-    setInset(next) { if (next.right === inset.right && next.bottom === inset.bottom) return; inset = next; invalidate(); },
+    setInset(next) { if (next.right === insetGoal.right && next.bottom === insetGoal.bottom) return; insetGoal = next; invalidate(); },
     setMotor(value) { if (value === motor) return; motor = value; invalidate(); },
     setHover(i) { hover = i; invalidate(); },
     setFocus(i) { focused = i; invalidate(); },
     press(name) { turntable.press(name); invalidate(); },
     refresh: () => invalidate(),
     sleeveRects, propRects, setAtmosphere, setLamp, warmCup,
-    debug: { room, weather, draw, area, get softness() { return softness; }, set softness(v) { softness = v; }, get light() { return light; }, get lamp() { return lamp; }, get fading() { return !!fade; }, THREE, renderer, scene, camera, sleeves, discs, flights, turntable, stats, invalidate, frame, advance(ms) { for (; ms > 0; ms -= 16) step(.016); invalidate(); }, get blend() { return blend; } },
+    debug: { room, weather, draw, area, get softness() { return softness; }, set softness(v) { softness = v; }, get light() { return light; }, get lamp() { return lamp; }, get fading() { return !!fade; }, THREE, renderer, scene, camera, sleeves, disc, flights, turntable, stats, invalidate, frame, advance(ms) { for (; ms > 0; ms -= 16) step(.016); invalidate(); }, get blend() { return blend; } },
   };
 }

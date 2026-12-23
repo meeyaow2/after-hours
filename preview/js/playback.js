@@ -30,16 +30,17 @@ export function createRecordPlayer(onChange) {
   audio.preload = 'metadata';
   const fade = fader(audio);
   let source = null, status = 'empty', muted = false, silent = false;
+  let change = null;                         // swaps the source once the last song has faded
   const level = () => (muted ? 0 : settings.recordVolume);
   const set = next => { if (status !== next) { status = next; onChange(); } };
 
-  audio.addEventListener('playing', () => set('playing'));
-  audio.addEventListener('waiting', () => { if (status === 'playing') set('loading'); });
-  audio.addEventListener('pause', () => { if (!audio.ended && (status === 'playing' || status === 'loading')) set('paused'); });
-  audio.addEventListener('ended', () => set('ended'));
+  audio.addEventListener('playing', () => { if (!change) set('playing'); });
+  audio.addEventListener('waiting', () => { if (!change && status === 'playing') set('loading'); });
+  audio.addEventListener('pause', () => { if (!change && !audio.ended && (status === 'playing' || status === 'loading')) set('paused'); });
+  audio.addEventListener('ended', () => { if (!change) set('ended'); });
   audio.addEventListener('loadedmetadata', () => { if (status === 'loading') set(audio.paused ? 'ready' : 'loading'); onChange(); });
   audio.addEventListener('durationchange', onChange);
-  audio.addEventListener('error', () => { if (source && audio.getAttribute('src')) set('error'); });
+  audio.addEventListener('error', () => { if (!change && source && audio.getAttribute('src')) set('error'); });
 
   function rewind() { try { audio.currentTime = 0; } catch { /* not loaded yet */ } }
   return {
@@ -47,18 +48,25 @@ export function createRecordPlayer(onChange) {
     get source() { return source; },
     get status() { return status; },
     get muted() { return muted; },
-    get position() { return audio.currentTime || 0; },
-    get duration() { return Number.isFinite(audio.duration) ? audio.duration : 0; },
-    load(next) {
-      audio.pause();
+    get position() { return change ? 0 : audio.currentTime || 0; },
+    get duration() { return !change && Number.isFinite(audio.duration) ? audio.duration : 0; },
+    /* fade: let the song that is playing die away first, as its record slows. */
+    load(next, { fade: gently = false } = {}) {
+      const sounding = change || !audio.paused;
       source = next;
-      if (next.url) audio.src = next.url; else audio.removeAttribute('src');
-      audio.load();
       status = next.url ? 'loading' : 'missing';
-      onChange();
+      change = () => {
+        change = null;
+        audio.pause();
+        if (next.url) audio.src = next.url; else audio.removeAttribute('src');
+        audio.load();
+        onChange();
+      };
+      if (gently && sounding) { fade(0, 700, () => change?.()); onChange(); } else change();
     },
     async play() {
       if (!source?.url) return false;
+      change?.();
       if (status === 'error') audio.load();
       if (volumeIsAdjustable) audio.volume = 0;
       try {
@@ -72,19 +80,21 @@ export function createRecordPlayer(onChange) {
     },
     pause() { audio.pause(); },
     stop() {
-      if (!source?.url) return;
+      if (!source?.url || change) return;
       audio.pause(); rewind();
       set(audio.readyState ? 'ready' : 'loading');
     },
     eject() {
+      change = null;
+      fade(audio.volume, 0);
       audio.pause(); source = null;
       audio.removeAttribute('src'); audio.load();
       set('empty');
     },
     seek(fraction) { if (this.duration) audio.currentTime = this.duration * fraction; },
-    setVolume(value) { save({ recordVolume: value }); muted = false; audio.muted = silent; fade(value, 0); onChange(); },
+    setVolume(value) { change?.(); save({ recordVolume: value }); muted = false; audio.muted = silent; fade(value, 0); onChange(); },
     silence(value) { silent = value; audio.muted = silent || muted; },
-    toggleMute() { muted = !muted; audio.muted = muted || silent; fade(level(), 0); onChange(); },
+    toggleMute() { change?.(); muted = !muted; audio.muted = muted || silent; fade(level(), 0); onChange(); },
   };
 }
 
