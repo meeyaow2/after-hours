@@ -17,7 +17,7 @@ Each record plays its own song. Background jazz is separate, with its own contro
 
 ### Adding your own music
 
-- **In the player:** *Add your own copy* takes one file for the record on the turntable.
+- **In the player:** a record with no song offers *Add songs*. Choose one file for that record, or all twelve together. If play was already pressed, the record starts as soon as its song arrives.
 - **In the Sound menu:** *My music* imports many files at once.
 
 *My music* matches each file by its name, then by the title inside an MP3. Files it can't match come first in the list, each with a menu for choosing the record. Any match can be changed the same way. A record that already has a file can't be overwritten; its file has to be moved or removed first.

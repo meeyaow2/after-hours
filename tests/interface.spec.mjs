@@ -144,7 +144,7 @@ test('away from this computer a record is silent until its own copy is added, an
     await seated(page);
     await expect(page.locator('#song')).toHaveText(song);
     await expect(page.locator('#artist')).toHaveText(artist);
-    await expect(page.locator('#playerStatus')).toHaveText('Needs your own copy to play');
+    await expect(page.locator('#playerStatus')).toHaveText('No song added yet');
     await page.locator('#start').click();
     await expect(page.locator('#addCopy')).toBeFocused();
     await expect(page.locator('#vinyl')).not.toHaveClass(/spinning/);
@@ -153,6 +153,31 @@ test('away from this computer a record is silent until its own copy is added, an
     await page.locator('#back').click();
   }
   expect(asked.filter(u => /assets\/(audio|music)\//.test(u))).toEqual([]);
+});
+
+test('all twelve songs can be added once from the player, and a record asked to play then starts', async ({ page }) => {
+  await open(page, HOSTED);
+  await record(page, 3).click();
+  await seated(page);
+  await page.locator('#start').click();
+  const [picker] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#addCopy').click()]);
+  expect(picker.isMultiple()).toBe(true);
+  await picker.setFiles(SONGS.map(([, , file]) => tone(file, 3)));
+  await expect(page.locator('#copyNote')).toHaveText('12 matched.');
+  await expect.poll(() => page.evaluate(() => afterHours.player.audio.currentTime)).toBeGreaterThan(0);   // without pressing play again
+  await expect(page.locator('#addCopy')).toHaveText('Change file');
+  // Next visit: play pressed before the kept songs have been read still plays, and never says one is missing.
+  await page.addInitScript(() => {
+    const real = IDBObjectStore.prototype.getAllKeys;
+    IDBObjectStore.prototype.getAllKeys = function (...a) { const r = real.apply(this, a); const held = { get result() { return r.result; }, set onsuccess(f) { r.onsuccess = () => setTimeout(f, 2500); }, set onerror(f) { r.onerror = f; } }; return held; };
+  });
+  await page.reload();
+  await page.waitForFunction(() => window.afterHours);
+  await record(page, 9).click();
+  await seated(page);
+  await expect(page.locator('#playerStatus')).toHaveText('Loading…');
+  await page.locator('#start').click();
+  await expect.poll(() => page.evaluate(() => [afterHours.player.source.title, afterHours.player.audio.currentTime > 0])).toEqual(['Test Of Time', true]);
 });
 
 const openMusic = async page => { await page.locator('#soundToggle').click(); await page.locator('#myMusic summary').click(); };
@@ -253,7 +278,7 @@ test('My music: a file can be given a record, moved, freed and removed by hand',
   await expect(first.locator('option', { hasText: 'LIMBO' })).toBeDisabled();       // taken, so nothing is overwritten
   await second.selectOption({ label: 'ocean eyes' });                               // move the matched one
   await expect(second).toBeFocused();
-  await expect(page.locator('#playerStatus')).toHaveText('Needs your own copy to play');
+  await expect(page.locator('#playerStatus')).toHaveText('No song added yet');
   await first.selectOption({ label: 'LIMBO' });
   await expect(page.locator('#playerStatus')).toHaveText('Ready to play');
   await expect(page.locator('#sleeveText')).toHaveText('Playing from your file, track 01.wav.');
@@ -326,7 +351,7 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   expect(sent.filter(r => !/^GET blob:\S+$/.test(r))).toEqual([]);
   await page.locator('#back').click();
   await record(page, 4).click();
-  await expect(page.locator('#playerStatus')).toHaveText('Needs your own copy to play');       // only the record it was added to
+  await expect(page.locator('#playerStatus')).toHaveText('No song added yet');       // only the record it was added to
   await page.reload();
   await expect(page.locator('#game')).toHaveClass(/scene-settled/);
   await expect.poll(() => page.evaluate(() => afterHours.library.has('Adele / Easy On Me'))).toBe(true);
@@ -336,11 +361,11 @@ test("a visitor's own file plays, stays on the device, is remembered and can be 
   await page.locator('#start').click();                                 // still plays after a reload
   await expect.poll(() => status(page)).toBe('playing');
   await page.locator('#removeCopy').click();
-  await expect(page.locator('#playerStatus')).toHaveText('Needs your own copy to play');
+  await expect(page.locator('#playerStatus')).toHaveText('No song added yet');
   await expect(page.locator('#removeCopy')).toBeHidden();
   await page.reload();
   await record(page, 3).click();
-  await expect(page.locator('#playerStatus')).toHaveText('Needs your own copy to play');
+  await expect(page.locator('#playerStatus')).toHaveText('No song added yet');
   // Reloading fetches the site and looks up covers. Nothing is uploaded, and
   // nothing asked for outside the browser mentions the file.
   const outside = sent.filter(r => !/^GET blob:/.test(r));
