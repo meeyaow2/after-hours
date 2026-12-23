@@ -179,7 +179,7 @@ export function createJazz(onChange) {
   const audio = new Audio();
   audio.preload = 'none';
   const level = volumeIsAdjustable ? audio : throughGain(audio), fade = fader(level, true);
-  let active = false, held = false, asked = false, silent = false, blocked = false, here = false;
+  let active = false, held = false, asked = false, silent = false, blocked = false, pressed = false, here = false;
   let failed = 0, attempt = 0, status = 'off';   // off | loading | playing | error
   const set = next => { status = next; onChange(); };
   const source = () => { audio.src = (MUSIC[settings.jazzTrack] ?? MUSIC[0]).url; };
@@ -193,7 +193,7 @@ export function createJazz(onChange) {
     else { attempt++; fade(0, ms, () => audio.pause()); set('off'); }
   }
   async function begin(ms) {
-    const mine = ++attempt;
+    const mine = ++attempt, before = pressed;
     if (!audio.getAttribute('src')) source();
     if (audio.paused) fade(0, 0);
     set('loading');
@@ -203,11 +203,12 @@ export function createJazz(onChange) {
       if (mine === attempt) fade(settings.jazzVolume, ms);
     } catch (error) {
       if (mine !== attempt || error.name !== 'NotAllowedError') return;
-      active = false; blocked = true;
+      holdBack();
       audio.pause();
-      set('off');
+      if (pressed && !before) { blocked = false; sync(); }   // the press came while it was deciding
     }
   }
+  function holdBack() { active = false; blocked = true; attempt++; set('off'); }
   /* The next of the gentler pieces. The others play only when chosen. */
   function next() {
     let track = settings.jazzTrack;
@@ -219,7 +220,12 @@ export function createJazz(onChange) {
   const moving = () => { if (active && !audio.paused && status !== 'playing') { failed = 0; set('playing'); } };
   audio.addEventListener('playing', moving);
   audio.addEventListener('timeupdate', moving);
-  audio.addEventListener('pause', () => { if (active && audio.paused && !audio.ended && status === 'playing') { active = false; attempt++; set('off'); } });
+  audio.addEventListener('pause', () => {
+    if (!active || !audio.paused || audio.ended) return;
+    // Safari and Firefox let a silent start through, then pause it as it becomes audible.
+    if (!pressed) { holdBack(); return; }
+    active = false; attempt++; set('off');
+  });
   audio.addEventListener('ended', () => { if (active) next(); });
   audio.addEventListener('error', () => {
     if (!active) return;
@@ -233,7 +239,12 @@ export function createJazz(onChange) {
     /* The visitor has come in. */
     enter() { here = true; sync(); },
     /* Any press or key: the moment a browser that was holding the sound back lets it go. */
-    nudge() { level.wake?.().catch(() => {}); if (blocked) { blocked = false; sync(); } },
+    nudge() {
+      const first = !pressed;
+      pressed = true;
+      level.wake?.().catch(() => {});
+      if (blocked) { blocked = false; sync(); } else if (first && active) audio.play().catch(() => {});   // so it may be heard
+    },
     start() { save({ jazzOn: true }); here = true; held = blocked = false; asked = settings.quiet; if (status === 'error') status = 'off'; if (silent) active = true, begin(1200); else sync(1200); },
     stop() { save({ jazzOn: false }); sync(600); },
     choose(track) { save({ jazzTrack: track }); source(); if (active) begin(300); else onChange(); },

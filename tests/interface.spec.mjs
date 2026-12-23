@@ -42,19 +42,32 @@ test('covers show at once, and a missing one is found by search', async ({ page 
 const jazz = page => page.evaluate(() => { const { jazz: j } = afterHours; return { on: j.playing, sounding: !j.audio.paused, level: Math.round(j.level.volume * 100) }; });
 const jazzUp = (page, level = 35) => expect.poll(() => jazz(page)).toEqual({ on: true, sounding: true, level });
 const jazzGone = page => expect.poll(() => jazz(page)).toEqual({ on: false, sounding: false, level: 0 });
-/* A browser that holds sound back until the page has been pressed. */
-const strict = page => page.addInitScript(() => {
+/* A browser that holds sound back until the page has been pressed: by refusing, as
+   Chromium does, or by letting it begin in silence and pausing it once it is audible,
+   as Safari and Firefox do. */
+const strict = (page, refuse) => page.addInitScript(refuse => {
   let pressed = false;
   for (const e of ['pointerup', 'keydown']) window.addEventListener(e, () => { pressed = true; }, true);
-  const play = HTMLMediaElement.prototype.play;
-  HTMLMediaElement.prototype.play = function () { return pressed ? play.call(this) : Promise.reject(new DOMException('Press first', 'NotAllowedError')); };
-});
+  const media = HTMLMediaElement.prototype, play = media.play, volume = Object.getOwnPropertyDescriptor(media, 'volume');
+  media.play = function () {
+    if (!pressed && (refuse || this.volume > 0)) return Promise.reject(new DOMException('Press first', 'NotAllowedError'));
+    if (!pressed) window.letIn = true;
+    return play.call(this);
+  };
+  Object.defineProperty(media, 'volume', { get: volume.get, set(v) { volume.set.call(this, v); if (v > 0 && !pressed) this.pause(); } });
+}, refuse);
 
-test('the jazz comes on softly with the room, but a record never starts by itself', async ({ page }) => {
-  await strict(page);
+for (const refuse of [true, false]) test(`the jazz comes on softly at the first press if the browser ${refuse ? 'refuses' : 'silences'} it, but a record never starts by itself`, async ({ playwright, browserName, baseURL }) => {
+  // Its own browser: Chromium has to be told to let a silent start through at all.
+  const browser = await playwright[browserName].launch(browserName === 'chromium' ? { args: ['--autoplay-policy=no-user-gesture-required'] } : {});
+  const page = await browser.newPage({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await page.route(url => /^https?:$/.test(url.protocol) && url.hostname !== '127.0.0.1', route => route.abort());
+  await strict(page, refuse);
   await open(page, FLAT);
   test.skip(!await audible(page), 'No MP3 support in this browser build');
-  expect(await jazz(page)).toMatchObject({ on: false, sounding: false });
+  await expect.poll(async () => (await jazz(page)).on).toBe(false);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => Boolean(window.letIn))).toBe(!refuse);
   await page.mouse.click(700, 60);                                           // the first press anywhere
   const early = await jazz(page);
   expect(early.level).toBeLessThan(20);                                      // it fades in
@@ -63,6 +76,7 @@ test('the jazz comes on softly with the room, but a record never starts by itsel
   await seated(page);
   expect(await page.evaluate(() => afterHours.player.audio.paused)).toBe(true);
   expect((await jazz(page)).on).toBe(true);
+  await browser.close();
 });
 
 test('the jazz fades out for a record, and back in after it is stopped or over', async ({ page }) => {
