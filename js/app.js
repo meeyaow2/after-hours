@@ -114,14 +114,16 @@ const jazz = createJazz(renderSound);
 const library = createLibrary();
 const ambience = createAmbience({ scene: atmosphere, volume: settings.roomVolume, onChange: renderSound });
 
-/* Every record plays its own song and nothing else: the visitor's own copy, or the
-   file in assets/audio if it is cleared for the public or this is your computer. Without either
-   it stays silent. ?songs=off shows what the public would get. */
-const ON_THIS_COMPUTER = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname) && params.get('songs') !== 'off';
+/* Use the project's existing audio assets by default on both the live site and preview.
+   Imported files remain an optional per-record override. The preview points at the
+   parent site's assets rather than copying them. ?songs=off exercises import-only mode
+   for records without a documented clearance. This routing is not a licence assertion. */
+const SITE_AUDIO = params.get('songs') !== 'off';
+const audioBase = new URL(document.querySelector('meta[name="afterhours-audio-base"]')?.content || 'assets/audio/', document.baseURI);
 function sourceFor(i) {
   const { song, artist, file, cleared } = RECORDS[i], copy = library.get(recordId(RECORDS[i]));
   if (copy) return { kind: 'own', title: song, artist, file: copy.name, url: copy.url };
-  if (cleared || ON_THIS_COMPUTER) return { kind: cleared ? 'site' : 'project', title: song, artist, file, url: `assets/audio/${encodeURIComponent(file)}` };
+  if (file && (SITE_AUDIO || cleared)) return { kind: 'site', title: song, artist, file, url: new URL(encodeURIComponent(file), audioBase).href };
   return { kind: 'none', title: song, artist };
 }
 
@@ -375,11 +377,10 @@ function render() {
     $('kind').textContent = record.album === title ? '' : `From ${record.album}`;
     $('sleeveText').textContent = {
       own: `Playing from your file, ${file}.`,
-      project: 'Playing the project\'s file, on this computer only.',
       site: '',
       none: library.opened ? 'If you have it, you can play your own copy. Choosing several files at once works too.' : '',
     }[kind];
-    $('addCopy').textContent = { own: 'Change file', project: 'Add your own copy', site: 'Use your own copy', none: 'Play your own copy' }[kind];
+    $('addCopy').textContent = { own: 'Change file', site: 'Use your own copy', none: 'Play your own copy' }[kind];
     $('addCopy').hidden = !library.opened;
     $('copyFile').multiple = kind === 'none';
     $('removeCopy').hidden = kind !== 'own';

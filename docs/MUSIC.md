@@ -7,17 +7,17 @@ Each record plays its own song. Background jazz is separate, with its own contro
 | Where the site runs | What the record plays |
 | --- | --- |
 | On your own computer (`npm start`) | The original file in `assets/audio/` |
-| Anywhere else, including the live site | The original file, straight away, if the record is marked `cleared: true` in `js/catalogue.js`. No record is yet. Until then, the visitor's own copy; without one, the turntable stays still and the player says why |
+| Live GitHub Pages site and its preview | The original project file in the site's existing `assets/audio/` directory; no import is needed |
 
 - A visitor's own copy always comes first, on your computer too.
 - No other music is ever put in a record's place.
 - The disc's centre label always carries the album's own cover.
-- `?songs=off` shows the public behaviour on your own computer.
+- `?songs=off` exercises import-only mode for recordings without a documented clearance.
 - Nothing on the page links or connects to a streaming service.
 
-### Letting everyone hear a song
+### Playback configuration and permissions
 
-Once there is permission to play a recording to the public, add `cleared: true` to its record in `js/catalogue.js` and note the permission in [`CREDITS.md`](CREDITS.md). Every visitor then hears the file in `assets/audio/` with nothing to add. The file, cover and record don't change.
+The project owner requested direct playback from the existing project files. No new recordings were uploaded or duplicated. This is a playback configuration change, not evidence of permission: the recordings' rights remain unresolved. Do not mark a track `cleared: true` without documented permission in [`CREDITS.md`](CREDITS.md). To disable project-file playback for tracks without documented clearance, configure `SITE_AUDIO` in `js/app.js` and rebuild the preview.
 
 ### Adding your own music
 
@@ -58,9 +58,9 @@ They are late-night pieces for small groups by Kevin MacLeod, in `assets/music/`
 
 | Place | State |
 | --- | --- |
-| Live site | The page doesn't play or request them, but the files can still be downloaded by address |
+| Live site | The player requests the existing files; they can also be downloaded by address |
 | Public repository | Downloadable from both branches, and from history even after deletion |
-| Preview | Not included |
+| Preview | Uses the parent site's existing audio directory rather than including duplicate recordings |
 
 What is still to be settled is in [`LAUNCH.md`](LAUNCH.md).
 

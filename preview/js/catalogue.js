@@ -1,8 +1,8 @@
 /* The collection. One entry per record; nothing else in the code repeats it.
-   file      the song, in assets/audio. It plays on your own computer.
-   cleared   true once there is permission to play that recording to the public.
-             The record then plays it for everyone, straight away. None has it yet;
-             without it a record plays the visitor's own copy. See docs/MUSIC.md
+   file      the song, mapped to the existing assets/audio file.
+   cleared   optional record of permission to play the recording to the public.
+             None has it yet. Playback configuration does not establish permission;
+             see docs/MUSIC.md.
    cover     album artwork on Apple's image server, each one checked by eye.
              If one ever fails to load, a search finds a replacement */
 export const RECORDS = [

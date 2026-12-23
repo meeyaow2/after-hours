@@ -6,7 +6,7 @@ The new listening room became the live site in December 2026, when Amanda approv
 
 | # | Requirement | Why | Ways to settle it |
 | --- | --- | --- | --- |
-| 1 | **The twelve MP3s can still be downloaded** | The page no longer plays or requests them, but GitHub Pages publishes every file on `main` | Get permission for each song, or remove the files and keep private copies |
+| 1 | **The twelve MP3s can still be downloaded** | The page now requests the existing files, and GitHub Pages publishes them | Get permission for each song, or remove the files and keep private copies |
 | 2 | **Old copies in the repository's history** | Deleting files leaves them downloadable from commit `11a3986`, because the repository is public | Rewrite history, start a clean public repository, or make this one private. A free GitHub plan takes the site down when its repository goes private |
 | 3 | **Permission for the album covers** | They belong to the labels and artists. Linking to Apple's server instead of hosting them isn't permission | Ask the twelve rights holders, or use the sleeves drawn for this project (`?covers=own`) |
 
@@ -14,7 +14,7 @@ The new listening room became the live site in December 2026, when Amanda approv
 
 Each song needs two permissions: one for the recording, usually from the label, and one for the song itself, from its publisher. Ask for on-demand streaming on a named website, in every country, and for how long. Keep the written licences. A streaming subscription or a bought download doesn't include these rights.
 
-Visitors adding their own files need no licence from the site, because the site never receives or shares the files. This is how the live site works.
+Visitors adding their own files need no licence from the site, because the site never receives or shares the files. This remains an optional feature of the live site.
 
 ## Should be checked
 
@@ -32,4 +32,4 @@ Visitors adding their own files need no licence from the site, because the site 
 
 ## Public preview
 
-`node tools/make-preview.mjs <new folder>` builds a copy of the site, file for file, without the twelve songs. The copy in `preview/` on `main`, at https://meeyaow2.github.io/after-hours/preview/, is for reviewing changes before they reach the live site. It changes only when that folder does.
+`node tools/make-preview.mjs <new folder>` builds a copy of the site, file for file, without duplicating the twelve songs. The preview points at the parent site's existing audio directory. The copy in `preview/` on `main`, at https://meeyaow2.github.io/after-hours/preview/, is for reviewing changes before they reach the live site. It changes only when that folder does.

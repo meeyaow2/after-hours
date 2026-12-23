@@ -6,7 +6,7 @@ import { test, expect, open, record, seated, status, tone } from './helpers.mjs'
 // need can hold a flat page still for seconds at a time.
 test.use({ launchOptions: {} });
 const FLAT = '?view=flat';
-const HOSTED = '?view=flat&songs=off';                 // as anywhere but this computer
+const IMPORT_ONLY = '?view=flat&songs=off';                 // exercise the optional import-only mode
 const audible = async page => page.evaluate(() => new Audio().canPlayType('audio/mpeg') !== '');
 
 test('without WebGL the flat room opens and every record can be taken', async ({ page }) => {
@@ -313,7 +313,7 @@ const SONGS = [
   ['Is It A Crime?', 'No Guidnce', 'no-guidance-is-it-a-crime.mp3'], ['Test Of Time', 'OSA', 'Test Of Time.mp3'],
   ['Heartbreak Anniversary', 'GIVĒON', 'GIVĒON- Heartbreak-Anniversary.mp3'], ['SLOW DANCING IN THE DARK', 'Joji', 'Joji - SLOW DANCING IN THE DARK.mp3'],
 ];
-test('on this computer every record plays its own song, and its label wears its own cover', async ({ page }) => {
+test('in a fresh browser every record plays its own existing site file, and its label wears its own cover', async ({ page }) => {
   await open(page, FLAT);
   test.skip(!await audible(page), 'No MP3 support in this browser build');
   for (const [i, [song, artist, file]] of SONGS.entries()) {
@@ -332,10 +332,28 @@ test('on this computer every record plays its own song, and its label wears its 
   expect(await page.content()).not.toMatch(/spotify/i);
 });
 
-test('away from this computer a record is silent until its own copy is added, and never asks for the project files', async ({ page }) => {
+test('the deployed preview shares the parent audio directory without importing or duplicating files', async ({ page }) => {
+  await page.goto('/preview/?view=flat');
+  await expect(page.locator('#game')).toHaveClass(/scene-settled/, { timeout: 45_000 });
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  for (const i of [8, 9, 10, 11]) {
+    const [song, , file] = SONGS[i];
+    await record(page, i).click();
+    await seated(page);
+    await expect(page.locator('#song')).toHaveText(song);
+    await page.locator('#start').click();
+    await expect.poll(() => status(page), song).toBe('playing');
+    const src = await page.evaluate(() => afterHours.player.audio.src);
+    expect(new URL(src).pathname).toBe('/assets/audio/' + encodeURIComponent(file));
+    await page.locator('#stop').click();
+    await page.locator('#back').click();
+  }
+});
+
+test('in import-only mode a record is silent until its own copy is added, and never asks for the project files', async ({ page }) => {
   const asked = [];
   page.on('request', r => asked.push(r.url()));
-  await open(page, HOSTED);
+  await open(page, IMPORT_ONLY);
   for (const [i, [song, artist]] of SONGS.entries()) {
     await record(page, i).click();
     await seated(page);
@@ -358,7 +376,7 @@ test('a record cleared for the public plays its own file for everyone, with noth
     const real = await route.fetch(), body = await real.text();
     await route.fulfill({ response: real, body: body.replace(`file: "${file}"`, '$&, cleared: true') });
   });
-  await open(page, HOSTED);
+  await open(page, IMPORT_ONLY);
   test.skip(!await audible(page), 'No MP3 support in this browser build');
   await record(page, 1).click();
   await seated(page);
@@ -384,7 +402,7 @@ test('the button turns the jazz on, and is only there while the browser holds it
 });
 
 test('all twelve songs can be added once from the player, and a record asked to play then starts', async ({ page }) => {
-  await open(page, HOSTED);
+  await open(page, IMPORT_ONLY);
   await record(page, 3).click();
   await seated(page);
   await page.locator('#start').click();
@@ -413,7 +431,7 @@ const openMusic = async page => { await page.locator('#soundToggle').click(); aw
 const choices = page => page.evaluate(() => [...document.querySelectorAll('#musicList li')].map(li => [li.querySelector('label').textContent, li.querySelector('select').selectedOptions[0].text]));
 
 test('songs can be added by dropping them or their folder, and nothing on the shelves asks for them', async ({ page }) => {
-  await open(page, HOSTED);
+  await open(page, IMPORT_ONLY);
   await expect(page.locator('.dock')).not.toContainText(/add|import/i);
   await expect(page.locator('#setupPanel')).toBeHidden();
   await page.locator('#setupFiles').setInputFiles(SONGS.slice(0, 9).map(([, , file]) => tone(file, .5)));
@@ -440,7 +458,7 @@ test('songs can be added by dropping them or their folder, and nothing on the sh
 test('My music matches many files at once, and remembers them all', async ({ page }) => {
   const sent = [];
   page.on('request', r => sent.push(`${r.method()} ${r.url()} ${r.postData() ?? ''}`.trim()));
-  await open(page, HOSTED);
+  await open(page, IMPORT_ONLY);
   await openMusic(page);
   await expect(page.locator('#musicCount')).toHaveText('None yet');
   const before = sent.length;
@@ -487,7 +505,7 @@ test('imported songs survive a closed browser, and a newer version of the site',
     }, [SONGS.filter((_, i) => i !== 5), [...tone('', .5).buffer]]);
   });
   await visit(async page => {
-    await open(page, HOSTED);
+    await open(page, IMPORT_ONLY);
     await expect(page.locator('#musicCount')).toHaveText('11 of 12');
     await record(page, 5).click();
     await seated(page);
@@ -496,7 +514,7 @@ test('imported songs survive a closed browser, and a newer version of the site',
     await all(page);
   });
   await visit(async page => {
-    await open(page, HOSTED);
+    await open(page, IMPORT_ONLY);
     await all(page);
     for (const i of [0, 5, 10]) {
       await record(page, i).click();
@@ -514,14 +532,14 @@ test('a file the browser fails to finish saving is not called saved', async ({ p
     const put = IDBObjectStore.prototype.put;            // as on a full disk
     IDBObjectStore.prototype.put = function (...args) { const r = put.apply(this, args); r.addEventListener('success', () => this.transaction.abort()); return r; };
   });
-  await open(page, HOSTED);
+  await open(page, IMPORT_ONLY);
   await openMusic(page);
   await page.locator('#musicFiles').setInputFiles(tone('LIMBO.wav', .5));
   await expect(page.locator('#musicNote')).toHaveText("1 matched. This browser won't store files, so they last for this visit.");
 });
 
 test('My music: a file can be given a record, moved, freed and removed by hand', async ({ page }) => {
-  await open(page, HOSTED);
+  await open(page, IMPORT_ONLY);
   await record(page, 1).click();
   await seated(page);
   await openMusic(page);
@@ -558,7 +576,7 @@ test('My music: a file can be given a record, moved, freed and removed by hand',
 });
 
 test('files are matched by name, or by the title inside an MP3', async ({ page }) => {
-  await open(page, HOSTED);
+  await open(page, IMPORT_ONLY);
   const found = await page.evaluate(async () => {
     const { recordFor } = await import('/js/catalogue.js'), { titleInside } = await import('/js/library.js');
     const tag = (version, encoding, bytes) => { const n = bytes.length + 1; return new File([new Uint8Array([0x49, 0x44, 0x33, version, 0, 0, 0, 0, 0, n + 10, 0x54, 0x49, 0x54, 0x32, 0, 0, 0, n, 0, 0, encoding, ...bytes])], '01.mp3'); };
@@ -574,7 +592,7 @@ test('files are matched by name, or by the title inside an MP3', async ({ page }
 test('all the music comes from this site, with no accounts or outside players', async ({ page }) => {
   const asked = [];
   page.on('request', r => asked.push(r.url()));
-  await open(page, `${HOSTED}&covers=own`);
+  await open(page, `${IMPORT_ONLY}&covers=own`);
   await record(page, 0).click();
   await seated(page);
   await page.locator('#start').click();
@@ -587,7 +605,7 @@ test('all the music comes from this site, with no accounts or outside players', 
 });
 
 test("a visitor's own file plays, stays on the device, is remembered and can be removed", async ({ page }) => {
-  await open(page, HOSTED);
+  await open(page, IMPORT_ONLY);
   await record(page, 3).click();
   await seated(page);
   const sent = [];
