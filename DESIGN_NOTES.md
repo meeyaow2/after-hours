@@ -8,6 +8,9 @@ After Hours is an interactive, first-person listening room. Instead of choosing 
 
 - **Physical first.** A sleeve comes off the shelf, the disc leaves the sleeve, and the disc lands on the spindle. The label always matches the cover.
 - **One record at a time.** Changing records goes in order: the music fades and the platter slows to a stop, the tonearm returns to its rest, the disc lifts off and slides into its sleeve, and the sleeve goes back to its compartment. Only then does the next record leave the shelf. A swap takes about nine seconds, or about six and a half when nothing is playing. Choosing again meanwhile only changes which record comes next, and the player names the chosen record throughout.
+- **The needle starts the music.** Play sets the platter turning and brings the arm over. It lowers once the platter is up to speed, and the song begins as it touches, about two seconds after the press. Moving through a song lifts the needle and lowers it in the new place. Dragging the slider moves it once, on release. If the tab is hidden, the music doesn't wait.
+- **A side ends quietly.** The record turns for a moment after the last note, the arm goes home, and then the platter slows to a stop.
+- **Small sounds, well under the music.** A key click, the needle landing with a brief crackle, and the arm lifting. They are made in the browser, follow the record's volume, and have their own switch in the Sound menu.
 - **Nothing happens out of sight.** The room moves over as the player opens, so the shelves and turntable stay in view beside it, or above it on a phone.
 - **Nothing snaps.** A record's whole journey depends on one number, so turning back halfway runs the same path in reverse.
 - **The machine tells the truth.** The platter turns and the needle drops only while a song is really playing. The arm moves inwards with the song. If the music can't load, the page says so and the turntable stays still.

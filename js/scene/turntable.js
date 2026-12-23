@@ -471,7 +471,8 @@ export function createTurntable(materials) {
   });
 
   /* ---------- Motion ---------- */
-  const state = { yaw: REST_YAW, pitch: RESTING, spin: 0, lift: 0, down: false };
+  const state = { yaw: REST_YAW, pitch: RESTING, spin: 0, lift: 0, down: false, settled: false };
+  const SPEED = 3.4907;                      // 33 1/3 rpm
   const damp = THREE.MathUtils.damp;
   const reach = (value, target, step) => value + Math.sign(target - value) * Math.min(Math.abs(target - value), step);
   yaw.rotation.y = state.yaw;
@@ -485,31 +486,48 @@ export function createTurntable(materials) {
     /* Stopped, with the arm back on its rest: a record can be lifted off. */
     isClear: () => state.spin === 0 && Math.abs(state.yaw - REST_YAW) < 0.003 && state.pitch < RESTING + 0.004,
 
-    /* playing: audio is audibly running. progress: 0 to 1 through the track.
+    /* Down, still, and in the right groove: the music can begin. */
+    needleIsSettled: () => state.settled,
+
+    /* motor, as set by the page:
+         starting  up to speed, arm over, and down once the platter is
+         playing   the needle follows the music
+         runout    the song is over; the record turns quietly
+         ending    the arm goes home, and then the platter slows
+         paused    the arm waits above the record
+         stopped   everything goes home
+       progress: 0 to 1 through the track.
        leaving: this record is about to be put away, so the platter is braked, and
        the arm waits in the groove until it stops. */
-    update(dt, { playing, cued, leaving, progress, instant }) {
-      const overRecord = playing || cued;
+    update(dt, { motor, leaving, progress, instant }) {
+      const lowered = motor === 'starting' || motor === 'playing' || motor === 'runout';
+      const overRecord = lowered || motor === 'paused';
+      const turning = lowered || (motor === 'ending' && Math.abs(state.yaw - REST_YAW) > 0.003);
       const targetYaw = overRecord ? yawForRadius(THREE.MathUtils.lerp(LEAD_IN, RUN_OUT, progress)) : REST_YAW;
+      // In the groove the needle goes where the music is, even after a while in a hidden tab.
+      if (motor === 'playing' && state.down) state.yaw = targetYaw;
       const atTarget = Math.abs(state.yaw - targetYaw) < 0.012;
       const clearOfRest = Math.abs(state.yaw - REST_YAW) > 0.02;
       // Lift, swing, then lower. The arm never sweeps sideways while down.
-      const wantsDown = atTarget && (!overRecord || playing);
+      // It waits above the record until the platter is up to speed.
+      const wantsDown = atTarget && (!overRecord || (lowered && (instant || state.down || state.spin > SPEED * 0.9)));
       const touching = Math.atan((PIVOT.y - 0.1185 - RECORD_TOP) / ARM_LENGTH) * -1;
       const targetPitch = wantsDown ? (overRecord ? touching : RESTING) : LIFTED;
       const waiting = leaving && !instant && state.spin > 0 && state.pitch < RESTING && clearOfRest;
       if (waiting) { /* in the groove */ } else if (instant) {
         state.yaw = targetYaw;
-        state.pitch = overRecord && !playing ? LIFTED : overRecord ? touching : RESTING;
+        state.pitch = overRecord && !lowered ? LIFTED : overRecord ? touching : RESTING;
       } else {
         const raised = state.pitch > LIFTED * 0.75;
         if (raised || atTarget || (!clearOfRest && !overRecord)) {
           const speed = Math.min(0.75, 0.06 + Math.abs(targetYaw - state.yaw) * 4.5);
           state.yaw = reach(state.yaw, targetYaw, dt * speed);
         }
-        state.pitch = damp(state.pitch, targetPitch, targetPitch > state.pitch ? 9 : 5, dt);
+        state.pitch = damp(state.pitch, targetPitch, targetPitch > state.pitch ? 9 : overRecord ? 3.6 : 5, dt);   // gently on to the record
       }
-      state.down = overRecord && playing && Math.abs(state.pitch - touching) < 0.006;
+      const awayFromRest = Math.abs(state.yaw - REST_YAW) > 0.02;
+      state.down = awayFromRest && (state.down ? state.pitch < touching + 0.008 : lowered && (instant || wantsDown) && state.pitch < touching + 0.0035);
+      state.settled = state.down && lowered && Math.abs(state.yaw - targetYaw) < 0.012;
       yaw.rotation.y = state.yaw;
       pitch.rotation.z = state.pitch;
 
@@ -519,10 +537,12 @@ export function createTurntable(materials) {
       lift.position.y = -0.03 * (1 - state.lift);
 
       // 33 1/3 rpm, with the inertia of a heavy platter.
-      const speed = playing ? 3.4907 : 0;
-      state.spin = instant ? speed : damp(state.spin, speed, playing ? 2.6 : leaving ? 2.4 : 1.9, dt);
+      const speed = turning ? SPEED : 0;
+      if (instant) state.spin = speed;
+      else if (turning) state.spin = reach(state.spin, SPEED, dt * Math.min(3.1, 0.08 + (SPEED - state.spin) * 6));
+      else state.spin = damp(state.spin, 0, leaving ? 2.4 : 1.9, dt);
       if (leaving) state.spin = Math.max(0, state.spin - 0.6 * dt);
-      if (state.spin < 0.004 && !playing) state.spin = 0;
+      if (state.spin < 0.004 && !turning) state.spin = 0;
       platter.rotation.y -= state.spin * dt;
 
       let moving = state.spin > 0 || Math.abs(state.yaw - targetYaw) > 0.0004 || Math.abs(state.pitch - targetPitch) > 0.0004 || Math.abs(state.lift - up) > 0.01;
@@ -531,7 +551,7 @@ export function createTurntable(materials) {
         key.mesh.position.y = key.mesh.userData.rise - key.press * 0.012;
         if (key.press > 0.01) moving = true;
       }
-      m.lamp.emissiveIntensity = damp(m.lamp.emissiveIntensity, playing ? 2.2 : 0.12, 6, dt);
+      m.lamp.emissiveIntensity = damp(m.lamp.emissiveIntensity, turning ? 2.2 : 0.12, 6, dt);
       return moving;
     },
   };

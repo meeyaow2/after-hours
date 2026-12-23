@@ -103,6 +103,73 @@ test('the flat room changes records one at a time, and the last choice wins', as
   await expect(page.locator('#playerStatus')).toHaveText(await audible(page) ? 'Playing' : /./);
 });
 
+test('turntable sounds have their own switch, follow the record volume and are remembered', async ({ page }) => {
+  await open(page, FLAT);
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  const listen = () => page.evaluate(() => {
+    const { deckSounds } = afterHours, play = deckSounds.play.bind(deckSounds);
+    window.heard = [];
+    deckSounds.play = name => { const heard = play(name); window.heard.push(heard ? name : `no ${name}`); return heard; };
+  });
+  const heard = () => page.evaluate(() => window.heard.splice(0));
+  await listen();
+  await record(page, 2).click();
+  await seated(page);
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('playing');
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('paused');
+  await expect.poll(() => page.evaluate(() => window.heard.length)).toBe(4);
+  expect((await heard()).sort()).toEqual(['click', 'click', 'lift', 'touch']);
+  await page.locator('#muteVolume').click();
+  await page.locator('#start').click();
+  await expect.poll(() => status(page)).toBe('playing');
+  expect((await heard()).sort()).toEqual(['no click', 'no touch']);
+  await page.locator('#muteVolume').click();
+  await page.locator('#soundToggle').click();
+  await expect(page.getByRole('switch', { name: 'Turntable sounds' })).toBeChecked();
+  await page.getByRole('switch', { name: 'Turntable sounds' }).click();
+  expect(await status(page)).toBe('playing');                                // the music carries on
+  await page.keyboard.press('Escape');
+  await page.locator('#stop').click();
+  await expect.poll(() => status(page)).toBe('ready');
+  expect((await heard()).every(x => x.startsWith('no '))).toBe(true);
+  await page.reload();
+  await page.waitForFunction(() => window.afterHours);
+  await expect(page.locator('#deckSounds')).not.toBeChecked();
+});
+
+test('the flat turntable waits for its needle too, and moving through a song lifts it', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await open(page, FLAT);
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  await page.evaluate(() => {
+    window.early = 0;
+    const { audio } = afterHours.player;
+    setInterval(() => { if (!audio.paused && !audio.muted && !document.getElementById('tonearm').classList.contains('down')) window.early++; }, 5);
+  });
+  await record(page, 2).click();
+  await seated(page);
+  await page.locator('#start').click();
+  await expect(page.locator('#playerStatus')).toHaveText('Lowering the needle…');
+  await expect(page.locator('#vinyl')).toHaveClass(/spinning/);
+  await expect.poll(() => status(page)).toBe('playing');
+  const bar = await page.locator('#localSeek').boundingBox();
+  await page.mouse.move(bar.x + 10, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2, { steps: 4 });
+  expect(await status(page)).toBe('playing');                                // nothing moves until it is let go
+  await page.mouse.up();
+  expect(await status(page)).toBe('starting');
+  await expect.poll(() => status(page)).toBe('playing');
+  expect(await page.evaluate(() => afterHours.player.position / afterHours.player.duration)).toBeCloseTo(.5, 1);
+  await page.locator('#localSeek').press('End');
+  await expect.poll(() => status(page)).toBe('ended');
+  await expect(page.locator('#tonearm')).not.toHaveClass(/down|cued/);
+  await expect(page.locator('#vinyl')).not.toHaveClass(/spinning/);
+  expect(await page.evaluate(() => window.early)).toBe(0);
+});
+
 test('record and jazz volumes are separate, and jazz yields as chosen', async ({ page }) => {
   await open(page, FLAT);
   test.skip(!await audible(page), 'No MP3 support in this browser build');

@@ -52,6 +52,7 @@ Tests run on every push except to `main`, and on pull requests. Firefox and WebK
 | `js/library.js` | Visitors' own music files, kept in their browser. |
 | `js/ambience.js` | Room sound, generated as it plays. |
 | `js/covers.js` | Loads artwork, and searches Apple's catalogue if an image has gone. |
+| `js/deck-sounds.js` | Key clicks, needle and arm sounds, made in the browser. |
 | `js/scene/turntable.js` | The turntable: geometry, tonearm and moving parts. |
 | `js/scene/room.js` | Walls, shelves, furniture and lights. |
 | `js/scene/objects.js` | Speakers, hanging lamp and cup. |
