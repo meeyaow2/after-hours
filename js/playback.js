@@ -175,14 +175,44 @@ export function createRecordPlayer(onChange) {
    unless it is asked for there. Where the browser wants a press first, the page
    passes on the next one: see nudge(). */
 const LEAVE = 2000, RETURN = 4000;            // gone by the time the needle is down
+const CROSS = 3500;                           // from one atmosphere's piece to the next
 export function createJazz(onChange) {
-  const audio = new Audio();
-  audio.preload = 'none';
-  const level = volumeIsAdjustable ? audio : throughGain(audio), fade = fader(level, true);
   let active = false, held = false, asked = false, silent = false, blocked = false, pressed = false, here = false;
   let failed = 0, attempt = 0, status = 'off';   // off | loading | playing | error
+  let home = 0;                                  // the piece the atmosphere opens with
   const set = next => { status = next; onChange(); };
-  const source = () => { audio.src = (MUSIC[settings.jazzTrack] ?? MUSIC[0]).url; };
+
+  /* Each piece plays on a deck, so one can fade out under the next. A piece still on a
+     deck carries on from where it was; otherwise it takes one that has gone quiet. */
+  const decks = [];
+  const put = (deck, track) => { deck.track = track; deck.audio.src = MUSIC[track].url; return deck; };
+  function deckFor(track) {
+    return decks.find(d => d.track === track)
+      ?? put(decks.find(d => d.audio.paused && (d !== now || !active)) ?? newDeck(), track);
+  }
+  function newDeck() {
+    const audio = new Audio();
+    audio.preload = 'none'; audio.muted = silent;
+    const level = volumeIsAdjustable ? audio : throughGain(audio), deck = { audio, level, fade: fader(level, true), track: -1 };
+    const moving = () => { if (deck === now && active && !audio.paused && status !== 'playing') { failed = 0; set('playing'); } };
+    audio.addEventListener('playing', moving);
+    audio.addEventListener('timeupdate', moving);
+    audio.addEventListener('pause', () => {
+      if (deck !== now || !active || !audio.paused || audio.ended) return;
+      // Safari and Firefox let a silent start through, then pause it as it becomes audible.
+      if (!pressed) { holdBack(); return; }
+      active = false; attempt++; set('off');
+    });
+    audio.addEventListener('ended', () => { if (deck === now && active) next(); });
+    audio.addEventListener('error', () => {
+      if (deck !== now || !active) return;
+      if (++failed < MUSIC.length) next(); else { active = false; failed = 0; attempt++; set('error'); }
+    });
+    decks.push(deck);
+    return deck;
+  }
+  let now;
+  now = deckFor(MUSIC[settings.jazzPick] ? settings.jazzPick : 0);
 
   /* Brings what is heard in line with what is wanted. */
   function sync(ms = RETURN) {
@@ -190,12 +220,11 @@ export function createJazz(onChange) {
     if (want === active) { onChange(); return; }
     active = want;
     if (want) begin(ms);
-    else { attempt++; fade(0, ms, () => audio.pause()); set('off'); }
+    else { const { audio, fade } = now; attempt++; fade(0, ms, () => audio.pause()); set('off'); }
   }
   async function begin(ms) {
-    const mine = ++attempt, before = pressed;
-    if (!audio.getAttribute('src')) source();
-    if (audio.paused) fade(0, 0);
+    const mine = ++attempt, before = pressed, { audio, level, fade } = now;
+    fade(audio.paused ? 0 : level.volume, 0);   // and no longer on its way out
     set('loading');
     try {
       const ready = level.wake?.();          // in the same breath as play(), while the press still counts
@@ -209,27 +238,26 @@ export function createJazz(onChange) {
     }
   }
   function holdBack() { active = false; blocked = true; attempt++; set('off'); }
+  /* When a piece is over, the others take their turn on the same deck: a browser that
+     wants a press for each player has already had one for this. */
   function next() {
-    save({ jazzTrack: (settings.jazzTrack + 1) % MUSIC.length });
-    source();
+    put(now, (now.track + 1) % MUSIC.length);
     begin(1200);
   }
-  const moving = () => { if (active && !audio.paused && status !== 'playing') { failed = 0; set('playing'); } };
-  audio.addEventListener('playing', moving);
-  audio.addEventListener('timeupdate', moving);
-  audio.addEventListener('pause', () => {
-    if (!active || !audio.paused || audio.ended) return;
-    // Safari and Firefox let a silent start through, then pause it as it becomes audible.
-    if (!pressed) { holdBack(); return; }
-    active = false; attempt++; set('off');
-  });
-  audio.addEventListener('ended', () => { if (active) next(); });
-  audio.addEventListener('error', () => {
-    if (!active) return;
-    if (++failed < MUSIC.length) next(); else { active = false; failed = 0; attempt++; set('error'); }
-  });
+  /* Another piece: one fades out while the other fades in. */
+  function turnTo(track, ms) {
+    if (now.track === track) { onChange(); return; }
+    const last = now;
+    now = deckFor(track);
+    if (!active) { onChange(); return; }
+    last.fade(0, ms, () => last.audio.pause());
+    begin(ms);
+  }
   return {
-    audio, level,
+    get audio() { return now.audio; },
+    get level() { return now.level; },
+    get decks() { return decks; },
+    get track() { return now.track; },
     get status() { return status; },
     get playing() { return active; },
     get held() { return held; },
@@ -241,14 +269,17 @@ export function createJazz(onChange) {
     nudge() {
       const first = !pressed;
       pressed = true;
-      level.wake?.().catch(() => {});
-      if (blocked) { blocked = false; sync(2500); } else if (first && active) audio.play().catch(() => {});   // so it may be heard
+      now.level.wake?.().catch(() => {});
+      if (blocked) { blocked = false; sync(2500); } else if (first && active) now.audio.play().catch(() => {});   // so it may be heard
     },
     start() { save({ jazzOn: true }); here = true; held = blocked = false; asked = settings.quiet; if (status === 'error') status = 'off'; if (silent) active = true, begin(1200); else sync(1200); },
     stop() { save({ jazzOn: false }); sync(600); },
-    choose(track) { save({ jazzTrack: track }); source(); if (active) begin(300); else onChange(); },
-    setVolume(value) { save({ jazzVolume: value }); if (active) fade(value, 0); onChange(); },
-    silence(value) { silent = value; audio.muted = value; sync(); },
+    /* The atmosphere's own piece, unless one was chosen by hand. */
+    follow(track) { home = MUSIC[track] ? track : 0; if (!MUSIC[settings.jazzPick]) turnTo(home, CROSS); },
+    /* A piece chosen by hand, which stays through every atmosphere. null goes back to following. */
+    choose(track) { save({ jazzPick: track }); turnTo(track ?? home, 1500); },
+    setVolume(value) { save({ jazzVolume: value }); if (active) now.fade(value, 0); onChange(); },
+    silence(value) { silent = value; for (const { audio } of decks) audio.muted = value; sync(); },
     quietChanged() { asked = false; sync(LEAVE); },
     recordStarted() { if (settings.whenRecordPlays !== 'keep') { held = true; sync(LEAVE); } },
     recordStopped() { if (held && settings.whenRecordPlays !== 'stop') { held = false; sync(); } },
@@ -256,14 +287,15 @@ export function createJazz(onChange) {
 }
 /* iPhones ignore a page's volume, so there the jazz goes through a gain of its own.
    Only the jazz: the record keeps playing plainly, even with the screen locked. */
+let ctx = null;                              // one for every deck
 function throughGain(audio) {
-  let ctx = null, gain = null, value = 0;
+  let gain = null, value = 0;
   return {
     get volume() { return value; },
     set volume(v) { value = v; if (gain) gain.gain.value = v; },
     async wake() {
-      if (!ctx) {
-        ctx = new (window.AudioContext || window.webkitAudioContext)();
+      ctx ??= new (window.AudioContext || window.webkitAudioContext)();
+      if (!gain) {
         gain = ctx.createGain(); gain.gain.value = value;
         ctx.createMediaElementSource(audio).connect(gain).connect(ctx.destination);
       }
