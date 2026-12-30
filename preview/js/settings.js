@@ -3,8 +3,9 @@
 const KEY = 'afterhours:settings';
 const defaults = {
   atmosphere: 'midnight-sessions', quiet: false,
-  recordVolume: 0.65, jazzVolume: 0.35, roomVolume: 0.6, jazzTrack: 0,
+  recordVolume: 0.65, jazzVolume: 0.35, roomVolume: 0.6,
   jazzOn: true, mutedAll: false,
+  jazzPick: null,                        // a track chosen by hand; otherwise the atmosphere's own
   lamps: {},                             // lamp on or off, where changed by hand
   whenRecordPlays: 'fade',               // fade, then return | stop | keep
 };

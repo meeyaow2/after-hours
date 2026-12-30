@@ -81,17 +81,19 @@ export const RECORDS = [
 ];
 
 /* Background jazz, separate from the records and hosted in assets/music: late-night
-   studio pieces for small groups. The first one is audible from its first second. Licence and sources: docs/CREDITS.md */
-const lounge = (name, file, original) => ({
-  name, artist: 'Kevin MacLeod', url: `assets/music/${file}.mp3`, licence: 'CC BY 4.0',
+   studio pieces for small groups. Licence and sources: docs/CREDITS.md
+   home   the atmosphere it belongs to, and opens with
+   from   where to come in, in seconds, past an opening too quiet to fade into */
+const lounge = (name, file, original, { home, from } = {}) => ({
+  name, home, artist: 'Kevin MacLeod', url: `assets/music/${file}.mp3${from ? `#t=${from}` : ''}`, licence: 'CC BY 4.0',
   source: `https://incompetech.com/music/royalty-free/mp3-royaltyfree/${encodeURIComponent(original)}.mp3`,
 });
 export const MUSIC = [
-  lounge('Just As Soon', 'just-as-soon', 'Just As Soon'),
-  lounge('Night on the Docks, trumpet', 'night-on-the-docks-trumpet', 'Night on the Docks - Trumpet'),
-  lounge('Cool Vibes', 'cool-vibes', 'Cool Vibes'),
-  lounge('Night on the Docks, saxophone', 'night-on-the-docks-sax', 'Night on the Docks - Sax'),
-  lounge('Long Stroll', 'long-stroll', 'Long Stroll'),
+  lounge('Just As Soon', 'just-as-soon', 'Just As Soon', { home: 'midnight-sessions' }),
+  lounge('Night on the Docks, trumpet', 'night-on-the-docks-trumpet', 'Night on the Docks - Trumpet', { from: 10 }),
+  lounge('Cool Vibes', 'cool-vibes', 'Cool Vibes', { home: 'slow-mornings' }),
+  lounge('Night on the Docks, saxophone', 'night-on-the-docks-sax', 'Night on the Docks - Sax', { home: 'rainy-night', from: 10 }),
+  lounge('Long Stroll', 'long-stroll', 'Long Stroll', { home: 'golden-hour' }),
 ];
 
 /* A name for each record that survives any reordering of the shelves. */

@@ -1,6 +1,6 @@
 import { RECORDS, MUSIC, recordId, recordFor } from './catalogue.js';
 import { settings, save } from './settings.js';
-import { createRecordPlayer, createJazz, volumeIsAdjustable } from './playback.js';
+import { createRecordPlayer, createJazz, volumeIsAdjustable } from './playback.js?v=20261230';
 import { createFlatRoom } from './flat.js';
 import { stillFits, sleeveSpots } from './still.js';
 import { loadCovers } from './covers.js';
@@ -111,6 +111,7 @@ function setCover(i, url) {
 /* ---------- Taking and returning a record ---------- */
 const player = createRecordPlayer(progressOnly => (progressOnly === true ? progress() : render()));
 const jazz = createJazz(renderSound);
+const jazzFor = id => MUSIC.findIndex(t => t.home === id);
 const library = createLibrary();
 const ambience = createAmbience({ scene: atmosphere, volume: settings.roomVolume, onChange: renderSound });
 
@@ -424,7 +425,7 @@ function renderSound() {
   if (focused && $('jazzOn').hidden) $('soundToggle').focus();
   $('jazzToggle').textContent = on ? 'Stop' : 'Play';
   $('jazzToggle').setAttribute('aria-pressed', String(on));
-  $('jazzTrack').value = settings.jazzTrack;
+  $('jazzTrack').value = MUSIC[settings.jazzPick] ? settings.jazzPick : '';
   $('jazzVolume').value = Math.round(settings.jazzVolume * 100);
   $('jazzWhen').value = settings.whenRecordPlays;
   $('jazzToggle').setAttribute('aria-label', `${on ? 'Stop' : 'Play'} background jazz`);
@@ -436,7 +437,8 @@ function renderSound() {
   $('soundToggle').classList.toggle('is-on', on || ambience.playing);
   $('jazzState').textContent = jazz.status === 'error' ? 'The jazz could not be reached. Try again in a moment.' : jazz.status === 'loading' ? 'Loading…'
     : jazz.held ? (settings.whenRecordPlays === 'stop' ? '' : 'Comes back after the record.')
-    : settings.jazzOn && settings.quiet && !on ? 'Quiet mode keeps it from starting by itself.' : '';
+    : settings.jazzOn && settings.quiet && !on ? 'Quiet mode keeps it from starting by itself.'
+    : on ? `Playing ${MUSIC[jazz.track].name}.` : '';
 }
 
 let announceTimer = 0;
@@ -460,7 +462,7 @@ function openSetup(open) {
   if (open && !was) $('setupTitle').focus({ preventScroll: true });
   else if (was && !open && $('setupPanel').contains(document.activeElement)) $('soundToggle').focus();
 }
-const JAZZ_FILES = MUSIC.map(t => t.url.split('/').pop());
+const JAZZ_FILES = MUSIC.map(t => t.url.split('/').pop().split('#')[0]);
 async function setUp(files) {
   if (!files.length) return;
   openSetup(true);
@@ -497,13 +499,14 @@ function renderRoom() {
   $('lampSwitch').checked = lampIsOn();
   PROPS.lamp.button.setAttribute('aria-label', lampWords());
 }
-/* Light and room sound change. The record, its position and the jazz do not. */
+/* Light, room sound and the jazz change. The record and its position do not. */
 function setAtmosphere(id) {
   atmosphere = id;
   save({ atmosphere: id });
   room.setAtmosphere(id);
   room.setLamp(lampIsOn());
   ambience.setScene(id);
+  jazz.follow(jazzFor(id));
   renderRoom();
 }
 function setLamp(on) {
@@ -550,9 +553,10 @@ $('masterVolume').addEventListener('input', e => player.setVolume(e.target.value
 $('muteVolume').addEventListener('click', () => player.toggleMute());
 player.audio.addEventListener('timeupdate', () => { if (room) progress(); });
 
+$('jazzTrack').add(new Option('Goes with the atmosphere', ''));
 MUSIC.forEach((t, i) => $('jazzTrack').add(new Option(`${t.name}, ${t.artist}`, i)));
 $('jazzToggle').addEventListener('click', () => (jazz.playing ? jazz.stop() : jazz.start()));
-$('jazzTrack').addEventListener('change', e => jazz.choose(Number(e.target.value)));
+$('jazzTrack').addEventListener('change', e => jazz.choose(e.target.value === '' ? null : Number(e.target.value)));
 $('jazzVolume').addEventListener('input', e => jazz.setVolume(e.target.value / 100));
 for (const press of ['pointerup', 'click', 'keydown']) addEventListener(press, () => jazz.nudge(), true);
 $('jazzWhen').addEventListener('change', e => save({ whenRecordPlays: e.target.value }));
@@ -630,6 +634,7 @@ async function open() {
   enter(createFlatRoom(shared));
   setQuiet(settings.quiet);
   silence(settings.mutedAll);
+  jazz.follow(jazzFor(atmosphere));
   jazz.enter();
   renderRoom();
   renderSound();
