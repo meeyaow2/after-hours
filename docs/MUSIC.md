@@ -42,7 +42,19 @@ This is optional, and nothing on the shelves asks for it.
 - It fades out when a record is played, and back in when the record ends, is stopped or is swapped. A paused record keeps the jazz away. The Sound menu can also leave it off afterwards, or keep it going.
 - It doesn't start by itself if it was turned off, if everything was muted, or in Quiet mode. Turning Quiet mode on fades it out. It can still be started by hand there.
 - Its volume is its own, on iPhones too, where it passes through Web Audio because the page can't set a player's volume.
-- Five pieces take turns, and any can be chosen.
+- Each atmosphere opens with its own piece. Changing atmosphere crossfades to the new one over three and a half seconds. If a record is playing, the new piece waits until it is over.
+
+| Atmosphere | Piece |
+| --- | --- |
+| Midnight Sessions | *Just As Soon* |
+| Slow Mornings | *Cool Vibes* |
+| Rainy Night | *Night on the Docks*, saxophone |
+| Golden Hour | *Long Stroll* |
+
+- When a piece is over, the others take turns.
+- A track chosen in the Sound menu stays through every atmosphere, and on the next visit, until *Goes with the atmosphere* is chosen again.
+- Both versions of *Night on the Docks* come in ten seconds from the start, past an opening too quiet to fade into.
+- To give an atmosphere another piece, move its `home` in `js/catalogue.js`.
 
 They are late-night pieces for small groups by Kevin MacLeod, in `assets/music/`: trumpet or saxophone, piano, vibraphone, bass and soft drums. Sources and licence are in [`CREDITS.md`](CREDITS.md).
 
