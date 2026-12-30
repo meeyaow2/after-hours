@@ -227,7 +227,7 @@ export function createJazz(onChange) {
     fade(audio.paused ? 0 : level.volume, 0);   // and no longer on its way out
     set('loading');
     try {
-      const ready = level.wake?.();          // in the same breath as play(), while the press still counts
+      const ready = level.wake?.(pressed);   // in the same breath as play(), while the press still counts
       await Promise.all([started(audio, () => mine !== attempt), ready]);
       if (mine === attempt) fade(settings.jazzVolume, ms);
     } catch (error) {
@@ -269,7 +269,7 @@ export function createJazz(onChange) {
     nudge() {
       const first = !pressed;
       pressed = true;
-      now.level.wake?.().catch(() => {});
+      now.level.wake?.(true).catch(() => {});
       if (blocked) { blocked = false; sync(2500); } else if (first && active) now.audio.play().catch(() => {});   // so it may be heard
     },
     start() { save({ jazzOn: true }); here = true; held = blocked = false; asked = settings.quiet; if (status === 'error') status = 'off'; if (silent) active = true, begin(1200); else sync(1200); },
@@ -293,14 +293,16 @@ function throughGain(audio) {
   return {
     get volume() { return value; },
     set volume(v) { value = v; if (gain) gain.gain.value = v; },
-    async wake() {
+    /* Before a press, a refusal shows as silence, so it is taken as one after a moment.
+       After a press the sound will come, however long a busy phone takes. */
+    async wake(pressed) {
       ctx ??= new (window.AudioContext || window.webkitAudioContext)();
       if (!gain) {
         gain = ctx.createGain(); gain.gain.value = value;
         ctx.createMediaElementSource(audio).connect(gain).connect(ctx.destination);
       }
       if (ctx.state === 'running') return;
-      await Promise.race([ctx.resume(), new Promise(done => setTimeout(done, 400))]);
+      await (pressed ? ctx.resume() : Promise.race([ctx.resume(), new Promise(done => setTimeout(done, 400))]));
       if (ctx.state !== 'running') throw new DOMException('Waiting for a press', 'NotAllowedError');
     },
   };

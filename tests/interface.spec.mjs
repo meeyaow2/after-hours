@@ -113,7 +113,7 @@ test('the jazz fades out for a record, and back in after it is stopped or over',
   await jazzUp(page);
 });
 
-const decks = page => page.evaluate(() => Object.fromEntries(afterHours.jazz.decks.filter(d => !d.audio.paused).map(d => [d.audio.src.split('/').pop().split(/[.#]/)[0], d.level.volume])));
+const decks = page => page.evaluate(() => Object.fromEntries(afterHours.jazz.decks.filter(d => !d.audio.paused).map(d => [d.audio.src.split('/').pop().split(/[.#]/)[0], Math.round(d.level.volume * 100)])));
 const atmosphere = (page, id) => page.evaluate(id => document.querySelector(`#roomPanel [value="${id}"]`).click(), id);
 const OWN = { 'golden-hour': 'long-stroll', 'rainy-night': 'night-on-the-docks-sax', 'midnight-sessions': 'just-as-soon', 'slow-mornings': 'cool-vibes' };
 
@@ -126,16 +126,16 @@ test('each atmosphere has its own jazz, and one fades into the other', async ({ 
   expect(Object.keys(await decks(page))).toEqual([OWN[last]]);
   for (const id of ['rainy-night', 'golden-hour', 'slow-mornings', 'midnight-sessions']) {
     await atmosphere(page, id);
-    await expect.poll(async () => { const d = await decks(page); return d[OWN[last]] > .03 && d[OWN[last]] < .32 && d[OWN[id]] > .03 && d[OWN[id]] < .32; }, { intervals: [60] }).toBe(true);   // both heard, neither in full
-    await expect.poll(() => decks(page)).toEqual({ [OWN[id]]: .35 });
+    await expect.poll(async () => { const d = await decks(page); return d[OWN[last]] > 3 && d[OWN[last]] < 32 && d[OWN[id]] > 3 && d[OWN[id]] < 32; }, { intervals: [60] }).toBe(true);   // both heard, neither in full
+    await expect.poll(() => decks(page)).toEqual({ [OWN[id]]: 35 });
     last = id;
   }
   for (const id of ['rainy-night', 'golden-hour', 'slow-mornings', 'rainy-night']) await atmosphere(page, id);   // quicker than the fade
-  await expect.poll(() => decks(page)).toEqual({ [OWN['rainy-night']]: .35 });
+  await expect.poll(() => decks(page)).toEqual({ [OWN['rainy-night']]: 35 });
   await page.reload();
   await expect(page.locator('#game')).toHaveClass(/scene-settled/);
   await page.mouse.click(700, 60);
-  await expect.poll(() => decks(page)).toEqual({ [OWN['rainy-night']]: .35 });   // the next visit opens with it
+  await expect.poll(() => decks(page)).toEqual({ [OWN['rainy-night']]: 35 });   // the next visit opens with it
 });
 
 test('a jazz track chosen by hand stays through every atmosphere, until it is asked to follow again', async ({ page }) => {
@@ -144,7 +144,7 @@ test('a jazz track chosen by hand stays through every atmosphere, until it is as
   await page.locator('#soundToggle').click();
   await expect(page.locator('#jazzTrack')).toHaveValue('');
   await page.locator('#jazzTrack').selectOption({ label: 'Night on the Docks, trumpet, Kevin MacLeod' });
-  const picked = { 'night-on-the-docks-trumpet': .35 };
+  const picked = { 'night-on-the-docks-trumpet': 35 };
   await expect.poll(() => decks(page)).toEqual(picked);
   await expect(page.locator('#jazzState')).toHaveText('Playing Night on the Docks, trumpet.');
   await atmosphere(page, 'slow-mornings');
@@ -155,7 +155,7 @@ test('a jazz track chosen by hand stays through every atmosphere, until it is as
   await page.locator('#soundToggle').click();
   await expect.poll(() => decks(page)).toEqual(picked);
   await page.locator('#jazzTrack').selectOption('');
-  await expect.poll(() => decks(page)).toEqual({ [OWN['slow-mornings']]: .35 });
+  await expect.poll(() => decks(page)).toEqual({ [OWN['slow-mornings']]: 35 });
 });
 
 test('changing atmosphere while a record plays leaves the record alone, and its jazz comes after', async ({ page }) => {
@@ -173,7 +173,7 @@ test('changing atmosphere while a record plays leaves the record alone, and its 
   expect(await status(page)).toBe('playing');
   expect(await page.evaluate(() => afterHours.player.audio.currentTime)).toBeGreaterThan(at);
   await page.locator('#stop').click();
-  await expect.poll(() => decks(page)).toEqual({ [OWN['golden-hour']]: .35 });
+  await expect.poll(() => decks(page)).toEqual({ [OWN['golden-hour']]: 35 });
 });
 
 test('when a piece is over the next takes its turn', async ({ page }) => {
@@ -182,7 +182,7 @@ test('when a piece is over the next takes its turn', async ({ page }) => {
   await page.mouse.click(700, 60);
   await jazzUp(page);
   await page.evaluate(() => { const { audio } = afterHours.jazz; audio.currentTime = audio.duration - .5; });
-  await expect.poll(() => decks(page)).toEqual({ 'night-on-the-docks-trumpet': .35 });
+  await expect.poll(() => decks(page)).toEqual({ 'night-on-the-docks-trumpet': 35 });
 });
 
 test('the jazz stays off if it was turned off, muted or in Quiet mode, and keeps its own volume', async ({ page }) => {
@@ -220,6 +220,24 @@ test('the jazz stays off if it was turned off, muted or in Quiet mode, and keeps
   expect((await jazz(page)).on).toBe(false);
 });
 
+test('on a busy iPhone, where sound is slow to wake after the press, the jazz still comes on', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'volume', { get: () => 1, set() {} });
+    let pressed; const press = new Promise(done => { pressed = done; });
+    addEventListener('pointerup', () => setTimeout(pressed, 1500), true);
+    const { resume } = AudioContext.prototype, state = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state');
+    let awake = false;
+    press.then(() => { awake = true; });
+    Object.defineProperty(AudioContext.prototype, 'state', { get() { return awake ? state.get.call(this) : 'suspended'; } });
+    AudioContext.prototype.resume = function () { return press.then(() => resume.call(this)); };
+  });
+  await open(page, FLAT);
+  test.skip(!await audible(page), 'No MP3 support in this browser build');
+  await page.waitForTimeout(800);
+  await page.mouse.click(700, 60);                                           // one press is enough
+  await jazzUp(page);
+});
+
 test('where the page cannot set a volume, as on an iPhone, the jazz still has its own', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(HTMLMediaElement.prototype, 'volume', { get: () => 1, set() {} }));
   await open(page, FLAT);
@@ -230,7 +248,7 @@ test('where the page cannot set a volume, as on an iPhone, the jazz still has it
   await page.locator('#jazzVolume').fill('10');
   await jazzUp(page, 10);
   await atmosphere(page, 'rainy-night');
-  await expect.poll(() => decks(page)).toEqual({ [OWN['rainy-night']]: .1 });
+  await expect.poll(() => decks(page)).toEqual({ [OWN['rainy-night']]: 10 });
   await page.keyboard.press('Escape');
   await record(page, 2).click();
   await seated(page);
