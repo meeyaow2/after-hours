@@ -1,4 +1,4 @@
-import { MUSIC } from './catalogue.js';
+import { MUSIC } from './catalogue.js?v=20261230-mood2';
 import { settings, save } from './settings.js';
 
 /* iOS ignores volume set by a page. Detect it, so the controls can say so. */
@@ -177,42 +177,27 @@ export function createRecordPlayer(onChange) {
 const LEAVE = 2000, RETURN = 4000;            // gone by the time the needle is down
 const CROSS = 3500;                           // from one atmosphere's piece to the next
 export function createJazz(onChange) {
+  // Two background-only channels let a new track load before the old one fades.
+  const channels = Array.from({ length: 2 }, () => {
+    const audio = new Audio();
+    audio.preload = 'none';
+    const level = volumeIsAdjustable ? audio : throughGain(audio);
+    return { audio, level, fade: fader(level, true), track: -1 };
+  });
+  let current = channels[0];
   let active = false, held = false, asked = false, silent = false, blocked = false, pressed = false, here = false;
   let failed = 0, attempt = 0, status = 'off';   // off | loading | playing | error
-  let home = 0;                                  // the piece the atmosphere opens with
   const set = next => { status = next; onChange(); };
-
-  /* Each piece plays on a deck, so one can fade out under the next. A piece still on a
-     deck carries on from where it was; otherwise it takes one that has gone quiet. */
-  const decks = [];
-  const put = (deck, track) => { deck.track = track; deck.audio.src = MUSIC[track].url; return deck; };
-  function deckFor(track) {
-    return decks.find(d => d.track === track)
-      ?? put(decks.find(d => d.audio.paused && (d !== now || !active)) ?? newDeck(), track);
+  // Preserve the existing manual selection mode. A removed selection returns to auto.
+  let home = 0;
+  const valid = track => Number.isInteger(track) && !!MUSIC[track];
+  if (!valid(settings.jazzPick)) save({ jazzPick: null });
+  let selected = settings.jazzPick ?? home;
+  const audible = deck => !deck.audio.paused && !deck.audio.ended;
+  function stopDeck(deck, ms = 0) {
+    deck.fade(0, ms, () => deck.audio.pause());
   }
-  function newDeck() {
-    const audio = new Audio();
-    audio.preload = 'none'; audio.muted = silent;
-    const level = volumeIsAdjustable ? audio : throughGain(audio), deck = { audio, level, fade: fader(level, true), track: -1 };
-    const moving = () => { if (deck === now && active && !audio.paused && status !== 'playing') { failed = 0; set('playing'); } };
-    audio.addEventListener('playing', moving);
-    audio.addEventListener('timeupdate', moving);
-    audio.addEventListener('pause', () => {
-      if (deck !== now || !active || !audio.paused || audio.ended) return;
-      // Safari and Firefox let a silent start through, then pause it as it becomes audible.
-      if (!pressed) { holdBack(); return; }
-      active = false; attempt++; set('off');
-    });
-    audio.addEventListener('ended', () => { if (deck === now && active) next(); });
-    audio.addEventListener('error', () => {
-      if (deck !== now || !active) return;
-      if (++failed < MUSIC.length) next(); else { active = false; failed = 0; attempt++; set('error'); }
-    });
-    decks.push(deck);
-    return deck;
-  }
-  let now;
-  now = deckFor(MUSIC[settings.jazzPick] ? settings.jazzPick : 0);
+  function stopBoth(ms = 0) { channels.forEach(deck => stopDeck(deck, ms)); }
 
   /* Brings what is heard in line with what is wanted. */
   function sync(ms = RETURN) {
@@ -220,66 +205,113 @@ export function createJazz(onChange) {
     if (want === active) { onChange(); return; }
     active = want;
     if (want) begin(ms);
-    else { const { audio, fade } = now; attempt++; fade(0, ms, () => audio.pause()); set('off'); }
+    else { attempt++; stopBoth(ms); set('off'); }
   }
-  async function begin(ms) {
-    const mine = ++attempt, before = pressed, { audio, level, fade } = now;
-    fade(audio.paused ? 0 : level.volume, 0);   // and no longer on its way out
+  async function begin(ms, reuseCurrent = false) {
+    const mine = ++attempt, before = pressed, track = selected;
+    // Preserve the loudest playing deck on quick repeat selections. Reuse a deck
+    // with the requested track when possible, or the idle deck for a new source.
+    const keep = channels.filter(audible).sort((a, b) => b.level.volume - a.level.volume)[0];
+    const deck = reuseCurrent ? current : (channels.find(d => d.track === track) || (keep ? channels.find(d => d !== keep) : current));
+    const old = channels.find(d => d !== deck);
+    current = deck;
+    // Cancel stale fades before they can pause a newly selected track.
+    old.fade(old.level.volume, 0);
+    if (deck.track !== track) {
+      stopDeck(deck);
+      deck.track = track;
+      deck.audio.src = (MUSIC[track] ?? MUSIC[0]).url;
+    }
+    if (deck.audio.paused) deck.fade(0, 0);
+    else deck.fade(deck.level.volume, 0);
     set('loading');
     try {
-      const ready = level.wake?.(pressed);   // in the same breath as play(), while the press still counts
-      await Promise.all([started(audio, () => mine !== attempt), ready]);
-      if (mine === attempt) fade(settings.jazzVolume, ms);
+      const ready = deck.level.wake?.(pressed);        // still within the user gesture when present
+      await Promise.all([started(deck.audio, () => mine !== attempt), ready]);
+      if (mine !== attempt) return;
+      if (deck.audio.paused) {
+        // Some engines briefly permit muted autoplay and then revoke it.
+        holdBack();
+        return;
+      }
+      failed = 0;
+      set('playing');
+      deck.fade(settings.jazzVolume, ms);
+      stopDeck(old, ms);
     } catch (error) {
-      if (mine !== attempt || error.name !== 'NotAllowedError') return;
+      if (mine !== attempt) return;
+      if (error.name !== 'NotAllowedError') { playbackError(); return; }
       holdBack();
-      audio.pause();
-      if (pressed && !before) { blocked = false; sync(); }   // the press came while it was deciding
+      if (pressed && !before) { blocked = false; sync(); }
     }
   }
-  function holdBack() { active = false; blocked = true; attempt++; set('off'); }
-  /* When a piece is over, the others take their turn on the same deck: a browser that
-     wants a press for each player has already had one for this. */
-  function next() {
-    put(now, (now.track + 1) % MUSIC.length);
-    begin(1200);
+  function holdBack() {
+    active = false; blocked = true; attempt++;
+    stopBoth();
+    set('off');
   }
-  /* Another piece: one fades out while the other fades in. */
+  function next() {
+    selected = (selected + 1) % MUSIC.length;
+    // An ended track can reuse its activated audio element on stricter browsers.
+    if (active) begin(1200, true);
+    else onChange();
+  }
+  function playbackError() {
+    if (!active) return;
+    if (++failed < MUSIC.length) next();
+    else { active = false; failed = 0; attempt++; stopBoth(); set('error'); }
+  }
+  for (const deck of channels) {
+    const { audio } = deck;
+    audio.addEventListener('pause', () => {
+      if (deck !== current || !active || !audio.paused || audio.ended || status === 'loading') return;
+      // Safari and Firefox may silently revoke a background autoplay attempt.
+      if (!pressed) { holdBack(); return; }
+      active = false; attempt++; stopBoth(); set('off');
+    });
+    audio.addEventListener('ended', () => { if (deck === current && active) next(); });
+    audio.addEventListener('error', () => { if (deck === current && active) playbackError(); });
+  }
   function turnTo(track, ms) {
-    if (now.track === track) { onChange(); return; }
-    const last = now;
-    now = deckFor(track);
-    if (!active) { onChange(); return; }
-    last.fade(0, ms, () => last.audio.pause());
-    begin(ms);
+    if (!valid(track)) return;
+    if (selected === track) { onChange(); return; }
+    selected = track;
+    if (active) begin(ms);
+    else { attempt++; onChange(); }
   }
   return {
-    get audio() { return now.audio; },
-    get level() { return now.level; },
-    get decks() { return decks; },
-    get track() { return now.track; },
+    get audio() { return current.audio; },
+    get level() { return current.level; },
+    get decks() { return channels; },
+    get track() { return selected; },
     get status() { return status; },
     get playing() { return active; },
     get held() { return held; },
     /* The browser is holding it back until the page is pressed. */
     get waiting() { return blocked && settings.jazzOn && !settings.quiet && !silent; },
-    /* The visitor has come in. */
     enter() { here = true; sync(2500); },
-    /* Any press or key: the moment a browser that was holding the sound back lets it go. */
     nudge() {
       const first = !pressed;
       pressed = true;
-      now.level.wake?.(true).catch(() => {});
-      if (blocked) { blocked = false; sync(2500); } else if (first && active) now.audio.play().catch(() => {});   // so it may be heard
+      // Prime both gains during a gesture, so either deck can fade on the next switch.
+      for (const deck of channels) deck.level.wake?.(true).catch(() => {});
+      if (blocked) { blocked = false; sync(2500); }
+      else if (first && active) current.audio.play().catch(() => {});
     },
-    start() { save({ jazzOn: true }); here = true; held = blocked = false; asked = settings.quiet; if (status === 'error') status = 'off'; if (silent) active = true, begin(1200); else sync(1200); },
+    start() {
+      save({ jazzOn: true }); here = true; held = blocked = false; asked = settings.quiet;
+      if (status === 'error') status = 'off';
+      if (silent) { active = true; begin(1200); } else sync(1200);
+    },
     stop() { save({ jazzOn: false }); sync(600); },
-    /* The atmosphere's own piece, unless one was chosen by hand. */
-    follow(track) { home = MUSIC[track] ? track : 0; if (!MUSIC[settings.jazzPick]) turnTo(home, CROSS); },
-    /* A piece chosen by hand, which stays through every atmosphere. null goes back to following. */
-    choose(track) { save({ jazzPick: track }); turnTo(track ?? home, 1500); },
-    setVolume(value) { save({ jazzVolume: value }); if (active) now.fade(value, 0); onChange(); },
-    silence(value) { silent = value; for (const { audio } of decks) audio.muted = value; sync(); },
+    follow(track) { home = valid(track) ? track : 0; if (!valid(settings.jazzPick)) turnTo(home, CROSS); },
+    choose(track) { if (track !== null && !valid(track)) return; save({ jazzPick: track }); turnTo(track ?? home, 1500); },
+    setVolume(value) { save({ jazzVolume: value }); if (active) current.fade(value, 0); onChange(); },
+    silence(value) {
+      silent = value;
+      for (const deck of channels) deck.audio.muted = value;
+      sync();
+    },
     quietChanged() { asked = false; sync(LEAVE); },
     recordStarted() { if (settings.whenRecordPlays !== 'keep') { held = true; sync(LEAVE); } },
     recordStopped() { if (held && settings.whenRecordPlays !== 'stop') { held = false; sync(); } },
@@ -307,3 +339,4 @@ function throughGain(audio) {
     },
   };
 }
+

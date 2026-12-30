@@ -89,11 +89,10 @@ const lounge = (name, file, original, { home, from } = {}) => ({
   source: `https://incompetech.com/music/royalty-free/mp3-royaltyfree/${encodeURIComponent(original)}.mp3`,
 });
 export const MUSIC = [
-  lounge('Just As Soon', 'just-as-soon', 'Just As Soon', { home: 'midnight-sessions' }),
-  lounge('Night on the Docks, trumpet', 'night-on-the-docks-trumpet', 'Night on the Docks - Trumpet', { from: 10 }),
+  lounge('Just As Soon', 'just-as-soon', 'Just As Soon', { home: 'golden-hour' }),
+  lounge('Night on the Docks, trumpet', 'night-on-the-docks-trumpet', 'Night on the Docks - Trumpet', { home: 'midnight-sessions', from: 10 }),
   lounge('Cool Vibes', 'cool-vibes', 'Cool Vibes', { home: 'slow-mornings' }),
   lounge('Night on the Docks, saxophone', 'night-on-the-docks-sax', 'Night on the Docks - Sax', { home: 'rainy-night', from: 10 }),
-  lounge('Long Stroll', 'long-stroll', 'Long Stroll', { home: 'golden-hour' }),
 ];
 
 /* A name for each record that survives any reordering of the shelves. */
@@ -108,3 +107,4 @@ export function recordFor(text) {
   const found = RECORDS.map((r, i) => [plain(r.song), i]).filter(([song]) => ` ${name} `.includes(` ${song} `));
   return found.sort((a, b) => b[0].length - a[0].length)[0]?.[1] ?? -1;
 }
+

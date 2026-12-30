@@ -1,6 +1,6 @@
-import { RECORDS, MUSIC, recordId, recordFor } from './catalogue.js';
+import { RECORDS, MUSIC, recordId, recordFor } from './catalogue.js?v=20261230-mood2';
 import { settings, save } from './settings.js';
-import { createRecordPlayer, createJazz, volumeIsAdjustable } from './playback.js?v=20261230';
+import { createRecordPlayer, createJazz, volumeIsAdjustable } from './playback.js?v=20261230-mood2';
 import { createFlatRoom } from './flat.js';
 import { stillFits, sleeveSpots } from './still.js';
 import { loadCovers } from './covers.js';
@@ -686,3 +686,4 @@ async function open() {
   game.classList.add('scene-settled');
 }
 open();
+
